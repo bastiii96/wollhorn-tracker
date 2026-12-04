@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.2.0";
+const TRACKER_VERSION="2.3.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -434,6 +434,12 @@ function applyOp(d,op){
  else if(op.k==="padd"){const ppl=d.people||(d.people=JSON.parse(JSON.stringify(DEFAULT_PEOPLE)));if(!ppl.some(p=>p.k===op.item.k)){const i=ppl.findIndex(p=>p.k==="");ppl.splice(i<0?ppl.length:i,0,JSON.parse(JSON.stringify(op.item)))}}
  else if(op.k==="pdel"){const ppl=d.people||[];const i=ppl.findIndex(p=>p.k===op.p);if(i>=0&&op.p)ppl.splice(i,1)}
  else if(op.k==="move"){const f=findNode(d,op.id),t=findNode(d,op.to);if(f&&t&&f.kind==="sub"&&t.kind==="task"&&f.task.id!==t.node.id){f.arr.splice(f.i,1);t.node.subs.push(f.node)}}
+ else if(op.k==="issimp"){d.meta=d.meta||{};d.meta.issMark=Math.max(+d.meta.issMark||0,+op.mark||0);
+  const have=new Set();for(const a of d.areas)for(const t of a.tasks)for(const s of t.subs)if(s.iss)have.add(String(s.iss));
+  for(const it of op.items||[]){if(have.has(String(it.iss)))continue;
+   let a=d.areas.find(x=>x.id===it.area)||d.areas.find(x=>x.lane===it.lane)||d.areas[0];if(!a)continue;
+   let t=a.tasks.find(x=>x.id==="ghin-"+a.id);if(!t){t={id:"ghin-"+a.id,t:"Neu aus GitHub – bitte einsortieren",d:"Automatisch angelegt aus neuen GitHub-Issues. Über Details in den passenden Bereich verschieben.",subs:[]};a.tasks.unshift(t)}
+   t.subs.push(JSON.parse(JSON.stringify(it.sub)));have.add(String(it.iss))}}
  else if(op.k==="meta"){d.meta=d.meta||{};for(const [k,v] of Object.entries(op.f)){if(v&&typeof v==="object"&&!Array.isArray(v))d.meta[k]=Object.assign({},d.meta[k]||{},v);else d.meta[k]=v}}
 }
 function commit(ops,msg){
@@ -499,6 +505,7 @@ async function loadRemote(){
   if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); renderSafe(); }
   showBanner("");
   if(pending.length){setPill(pendingCount()+" ungespeichert","warn");sync()}else okPill();
+  if(live.at)try{autoImportIssues()}catch(e){console.warn("issue import",e)}
  }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben im Browser und werden nachgeholt.","err")}
 }
 async function createRemote(){
@@ -532,6 +539,27 @@ function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setI
 let liveBusy=false;
 async function getJSON(p){const r=await api(p);if(!r.ok){const e=new Error(r.status===403||r.status===404?"kein Zugriff ("+r.status+")":"HTTP "+r.status);e.status=r.status;throw e}return r.json()}
 async function getText(path){const j=await getJSON("/contents/"+encPath(path)+"?ref=main&_="+Date.now());return b64d(j.content)}
+// New open GitHub issues become tasks automatically. Only numbers above meta.issMark count,
+// so a deleted imported task does not come back. Start value: highest issue already linked.
+const INBOX_PREFIX="ghin-";
+function issueArea(labels){const L=labels||[];const lane=L.includes("lane:studio")&&!L.includes("lane:game")?"studio":L.includes("lane:game")?"game":"orga";
+ const byLane=data.areas.filter(a=>a.lane===lane);
+ const pick=lane==="game"?(byLane.find(a=>/programm/i.test(a.t))||byLane[0]):lane==="studio"?(L.includes("audio")?byLane.find(a=>/audio/i.test(a.t)):(L.includes("store")||L.includes("marketing"))?byLane.find(a=>/release|marketing/i.test(a.t)):null)||byLane.find(a=>/grafik/i.test(a.t))||byLane[0]:byLane[0];
+ return{lane,area:(pick||data.areas[0]||{}).id}}
+function autoImportIssues(){
+ if(VIEW_ONLY||!data||!remoteOK||!useRemote()||(live.err&&live.err.issues))return;
+ const all=Object.values(live.issues||{});if(!all.length)return;
+ const linked=new Set();let maxLinked=0;for(const x of eachSub(data))if(x.s.iss){linked.add(String(x.s.iss));const n=parseInt(x.s.iss,10);if(n>maxLinked)maxLinked=n}
+ const mark=+data.meta.issMark||maxLinked;const top=Math.max(mark,...all.map(i=>i.n));
+ const fresh=all.filter(i=>i.n>mark&&!i.pr&&i.state==="open"&&!linked.has(String(i.n))).sort((a,b)=>a.n-b.n);
+ if(!fresh.length){if(top>(+data.meta.issMark||0))commitQuiet({k:"issimp",mark:top,items:[]});return}
+ const items=fresh.map(i=>{const L=i.labels||[];const pl=issueArea(L);
+  const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
+   note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+"). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
+ commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")")}
+// Mark-only update without toast and log entry.
+function commitQuiet(op){if(VIEW_ONLY)return;applyOp(data,op);saveLocal();if(useRemote()){pending.push(op);savePending();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}}
 async function loadLive(force){
  if(!useRemote()||liveBusy)return;if(!force&&Date.now()-(live.at||0)<280000)return;liveBusy=true;
  const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
@@ -549,7 +577,7 @@ async function loadLive(force){
   part("version",async()=>{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}else v=(await getText("tools/tracker/version.txt")).trim();
    const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return(p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null})
  ]);
- live.err=err;live.at=Date.now();liveBusy=false;saveLive();renderSafe();
+ live.err=err;live.at=Date.now();liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}renderSafe();
 }
 function parseDecisions(md){
  const rows=md.split("\n").filter(l=>/^\|\s*[DV]-\d+/.test(l)).map(l=>l.split("|").slice(1,-1).map(c=>c.trim()));
@@ -1042,6 +1070,7 @@ function tabRoom(){
     <li><b>Speichern:</b> Jede Änderung wird nach etwa einer Sekunde als Commit auf <code>${esc(cfg.branch)}</code> gespeichert. Gleichzeitige Änderungen anderer bleiben erhalten; nur bei demselben Feld derselben Aufgabe gewinnt der Letzte.</li>
     <li><b>Offline:</b> Änderungen bleiben im Browser und werden nachgeholt. Oben steht dann „ungespeichert“.</li>
     <li><b>Automatisch:</b> Daten der anderen alle ${+cfg.poll||60} s, GitHub (PRs, Issues, CI, Builds, STATUS.md, Entscheidungen) alle 5 Minuten.</li>
+    <li><b>Neue Issues:</b> Jedes neue offene GitHub-Issue wird beim Laden automatisch als Aufgabe angelegt (Bereich „Neu aus GitHub – bitte einsortieren“ im passenden Gewerk). Von dort per Details verschieben.</li>
     <li><b>Nicht automatisch:</b> Fortschritt % und „Im Spiel“ tragt ihr selbst ein. Ein geschlossenes Issue erscheint als Hinweis in der Übersicht.</li>
     <li><b>Zwei Werte:</b> Fortschritt % ist der Arbeitsstand. „Im Spiel“ ist, was man in der exe testen kann. Für den Release zählt „im Spiel“.</li>
    </ul>
