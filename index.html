@@ -4,355 +4,369 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projekt-Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{
- --bg:#f4f1ea; --card:#fffdf8; --ink:#23211d; --mute:#6f6a60; --line:#e4ded1;
- --acc:#2f6f68; --acc2:#c8862b; --done:#3c8d5a; --wip:#d9a03a; --open:#d8d2c4; --bad:#b9483b;
- --must:#2f6f68; --should:#8a6fb0; --could:#9a9384;
- --r:10px; --sh:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+ --bg:#edf1ef; --panel:#fff; --ink:#1d2a2c; --mute:#5b6a6b; --line:#d4ddda; --soft:#f5f8f7;
+ --loden:#2d5a4a; --wolle:#e0a526; --enzian:#2f5d9e; --alm:#c2413b; --ok:#3c8d5a;
+ --ig-ok:#3c8d5a; --ig-teil:#d9a03a; --ig-code:#d9773a; --ig-konzept:#8a6fb0; --ig-fehlt:#c2413b;
+ --open:#dbe3e0; --wip:#d9a03a;
+ --head:"Bricolage Grotesque",system-ui,sans-serif; --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
 button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--acc)}
-header{position:sticky;top:0;z-index:20;background:#23211d;color:#f4f1ea;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-header h1{font-size:17px;margin:0;letter-spacing:.06em;font-weight:700}
-header .sub{color:#b9b2a3;font-size:12px}
-header .sp{flex:1}
-.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;background:#3a3731;color:#e8e2d4;white-space:nowrap}
-.pill.ok{background:#2e5a45}.pill.warn{background:#7a5a20}.pill.err{background:#7a2e26}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 11px;cursor:pointer}
-.btn:hover{border-color:var(--acc)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.btn.sm{padding:2px 8px;font-size:12px}
-header .btn{background:#3a3731;border-color:#4a463e;color:#f4f1ea}
-header .btn.on{background:var(--acc2);border-color:var(--acc2);color:#1d1b17}
-main{max-width:1280px;margin:0 auto;padding:16px}
-.grid{display:grid;gap:14px}
-.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
-.kpi .v{font-size:28px;font-weight:700;line-height:1.1}
-.kpi .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.kpi .s{color:var(--mute);font-size:12px;margin-top:4px}
-.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
-@media(max-width:900px){.two{grid-template-columns:1fr}}
-h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
-.arearow{display:grid;grid-template-columns:minmax(120px,210px) 1fr 46px;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
-.arearow:hover .an{color:var(--acc)}
-.an{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pct{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.bar{height:12px;border-radius:6px;background:var(--open);overflow:hidden;display:flex}
-.bar i{display:block;height:100%}
-.bar .d{background:var(--done)}.bar .w{background:var(--wip)}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
-.legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.donuts{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-around}
-.donut{text-align:center;font-size:12px;color:var(--mute)}
-.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
-.filters input,.filters select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 9px}
-.filters input[type=search]{flex:1;min-width:180px}
-.area{margin-bottom:12px;padding:0;overflow:hidden;scroll-margin-top:72px}
-.ahead{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;user-select:none}
-.ahead:hover{background:#faf6ee}
-.ahead .t{font-weight:700;font-size:15px;flex:1;min-width:0}
-.lane{font-size:11px;border-radius:5px;padding:1px 6px;border:1px solid var(--line);color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.ahead .bar{width:160px;flex:none}
-@media(max-width:600px){.ahead .bar{width:70px}}
+a{color:var(--enzian)}
+:focus-visible{outline:3px solid var(--wolle);outline-offset:2px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:-.01em}
+h2{font-size:19px;font-weight:700;margin-bottom:10px}
+h3{font-size:15px;font-weight:700;margin:14px 0 6px}
+.muted{color:var(--mute)}.small{font-size:13px}.hide{display:none!important}
+.num{font-family:var(--head);font-variant-numeric:tabular-nums}
+
+/* header and tabs */
+header{background:var(--ink);color:#e9efed}
+.tabbar{position:sticky;top:0;z-index:30;background:var(--ink);border-top:1px solid #2b3a38}
+.hbar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 18px 6px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-size:22px;font-weight:800;letter-spacing:.02em}
+.brand .hsub{color:#9fb0ad;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:13px;background:#33423f;color:#e9efed;white-space:nowrap}
+.pill.ok{background:#2c5c47}.pill.warn{background:#7a5a20}.pill.err{background:#86302a}
+.hbtn{border:1px solid #42534f;background:transparent;color:#e9efed;border-radius:8px;padding:5px 11px;cursor:pointer}
+.hbtn:hover{border-color:#9fb0ad}.hbtn.on{background:var(--wolle);border-color:var(--wolle);color:var(--ink)}
+.me{display:flex;align-items:center;gap:6px;font-size:13px;color:#9fb0ad}
+.me select{background:#33423f;border:1px solid #42534f;border-radius:8px;padding:4px 8px;color:#e9efed}
+nav.tabs{max-width:1320px;margin:0 auto;display:flex;gap:2px;padding:0 12px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs a{color:#b9c6c3;text-decoration:none;padding:9px 12px 10px;border-bottom:3px solid transparent;white-space:nowrap;font-size:14px;display:flex;align-items:center;gap:6px}
+nav.tabs a:hover{color:#fff}
+nav.tabs a.on{color:#fff;border-bottom-color:var(--wolle);font-weight:700}
+nav.tabs .cnt{background:#42534f;border-radius:999px;font-size:11px;padding:0 6px;color:#e9efed}
+nav.tabs .cnt.bad{background:var(--alm)}
+
+main{max-width:1320px;margin:0 auto;padding:18px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:1000px){.g2,.g3,.g21{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.panel.flat{background:transparent;border:0;padding:0}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.ph h2{margin:0}.ph .sp{flex:1}
+.banner{background:#fff6dc;border:1px solid #ecd39a;color:#5d4513;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner.err{background:#fbe6e3;border-color:#e8b5ad;color:#6d241b}
+
+/* buttons, chips */
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--loden)}
+.btn.pri{background:var(--loden);border-color:var(--loden);color:#fff}
+.btn.sm{padding:2px 9px;font-size:13px}
+.btn.x{color:var(--alm);border-color:#ebc6c0}
+.btn.ghost{border-color:transparent;background:transparent}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:700;border-radius:6px;padding:0 7px;line-height:20px;white-space:nowrap}
+.pM{background:var(--loden);color:#fff}.pS{background:#6f6aa8;color:#fff}.pC{background:#9aa3a1;color:#fff}
+.blk{background:var(--alm);color:#fff}
+.ig{display:inline-flex;font-size:12px;font-weight:700;border-radius:6px;padding:0 7px;line-height:19px;border:1px solid;white-space:nowrap}
+.ig-ok{background:#e3f1e7;color:#24633a;border-color:#b9dcc4}.ig-teil{background:#fff3d6;color:#7a5a12;border-color:#ecd39a}
+.ig-code{background:#fde6d8;color:#8a3f12;border-color:#f0c2a3}.ig-konzept{background:#eee9f5;color:#5b4a7a;border-color:#d6cce6}.ig-fehlt{background:#fbe2df;color:#8a2a1f;border-color:#eab5ad}
+.st{display:inline-flex;font-size:12px;border-radius:6px;padding:0 7px;line-height:20px;white-space:nowrap;border:1px dashed var(--line);color:var(--mute)}
+.st-doing{border:1px solid #9cc4b4;background:#e4f1ec;color:#1f5140}.st-review{border:1px solid #a8bde0;background:#e8eff9;color:#234a80}.st-blocked{border:1px solid #e8b5ad;background:#fbe6e3;color:#7a2a20}.st-done{border:1px solid #b9dcc4;background:#e3f1e7;color:#24633a}
+.who{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;border-radius:12px;font-size:12px;font-weight:700;color:#fff;padding:0 8px;white-space:nowrap}
+.who.big{height:40px;min-width:40px;border-radius:20px;font-size:17px;font-family:var(--head)}
+.iss{font-size:13px;white-space:nowrap;text-decoration:none}.iss-o{color:#2e7d32}.iss-c{color:#7b4fa0}
+.due{font-size:12px;color:var(--mute);white-space:nowrap}.due.late{color:var(--alm);font-weight:700}
+
+/* bars */
+.bar{height:10px;border-radius:5px;background:var(--open);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}.bar .d{background:var(--ok)}.bar .w{background:var(--wip)}
+.bar.thin{height:6px}
+.stack{height:16px;border-radius:6px;overflow:hidden;display:flex;background:var(--open)}
+.stack i{display:block;height:100%;font-style:normal;font-size:11px;color:#fff;text-align:center;line-height:16px;overflow:hidden}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:8px 22px;align-items:center;background:var(--loden);color:#eef4f1;border-radius:16px;padding:18px 20px 10px;margin-bottom:16px}
+.hero .big{font-family:var(--head);font-size:56px;font-weight:800;line-height:.95;letter-spacing:-.03em}
+.hero .big small{font-size:20px;font-weight:600;letter-spacing:0;margin-left:6px}
+.hero .lead{font-size:15px;color:#cfe0d9;margin-top:6px}
+.hero .lead b{color:#fff}
+.hero svg{width:100%;height:auto;display:block}
+.hero svg text{font-family:var(--body)}
+@media(max-width:800px){.hero{grid-template-columns:1fr}.hero .big{font-size:44px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:default}
+.kpi[data-go]{cursor:pointer}.kpi[data-go]:hover{border-color:var(--loden)}
+.kpi .v{font-family:var(--head);font-size:32px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:14px;font-weight:700}
+.kpi .s{color:var(--mute);font-size:13px;margin-top:2px}
+
+/* lists */
+.rows>div{padding:8px 0;border-bottom:1px solid #e8eeec}
+.rows>div:last-child{border-bottom:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rowlink{cursor:pointer}.rowlink:hover .tt{color:var(--enzian);text-decoration:underline}
+.tt{font-weight:700}
+.note{color:var(--mute);font-size:13px}
+.ign{color:#6a4d10;font-size:13px}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.att{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #e8eeec}
+.att:last-child{border-bottom:0}
+.att .ic{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-family:var(--head);color:#fff}
+.now{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #e8eeec}
+.now:last-child{border-bottom:0}
+.md{font-size:14px}.md ul{margin:4px 0;padding-left:18px}.md li{margin:3px 0}.md code{background:var(--soft);border-radius:4px;padding:0 4px;font-size:13px}
+.fold{max-height:230px;overflow:hidden;position:relative}
+.fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:50px;background:linear-gradient(transparent,#fff)}
+.fold.open{max-height:none}.fold.open::after{display:none}
+
+/* task list */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters input,.filters select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 9px;font-size:14px}
+.filters input[type=search]{flex:1;min-width:200px}.filters select{max-width:230px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;padding:3px 10px;font-size:13px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--loden);color:#fff}
+.seg.igseg button.on{background:var(--wolle);color:var(--ink)}
+.area{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.ahead{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;user-select:none}
+.ahead:hover,.thead:hover{background:var(--soft)}
+.ahead .t{font-family:var(--head);font-weight:700;font-size:17px;flex:1;min-width:0}
+.ahead .bar{width:170px;flex:none}
+.lane{font-size:12px;border-radius:5px;padding:0 6px;border:1px solid var(--line);color:var(--mute)}
 .chev{transition:transform .15s;color:var(--mute);width:14px;flex:none}
 .open>.ahead .chev,.open>.thead .chev{transform:rotate(90deg)}
-.abody{display:none;border-top:1px solid var(--line)}
-.open>.abody{display:block}
-.task{border-bottom:1px solid var(--line)}
-.task:last-child{border-bottom:0}
-.thead{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 26px;cursor:pointer}
-.thead:hover{background:#faf6ee}
-.thead .t{flex:1;font-weight:600;min-width:0}
-.thead .bar{width:120px;height:8px;flex:none}
-@media(max-width:600px){.thead .bar{width:50px}}
-.tbody{display:none;padding:0 14px 10px 26px}
-.open>.tbody{display:block}
-table{width:100%;border-collapse:collapse}
-td{padding:6px 6px;border-top:1px solid #f0ebe0;vertical-align:middle}
-td.c-t{width:auto}
-td.c-p{width:150px}
-td.c-o,td.c-pr{width:1%;white-space:nowrap}
-.sub-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.note{color:var(--mute);font-size:12px}
-.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;color:#fff;white-space:nowrap}
-.pM{background:var(--must)}.pS{background:var(--should)}.pC{background:var(--could)}
-.blk{background:var(--bad)}
-.who{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:11px;font-size:11px;font-weight:700;color:#fff;padding:0 7px}
-.due{font-size:11px;color:var(--mute);white-space:nowrap}
-.due.late{color:var(--bad);font-weight:700}
-.iss{font-size:12px;white-space:nowrap}
-.mini{height:8px}
-.pv{font-variant-numeric:tabular-nums;font-size:12px;width:34px;text-align:right;display:inline-block}
-.pcell{display:flex;align-items:center;gap:6px}
-.pcell .bar{flex:1}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg button{border:0;background:var(--card);padding:2px 7px;font-size:12px;cursor:pointer;border-right:1px solid var(--line)}
-.seg button:last-child{border-right:0}
-.seg button.on{background:var(--acc);color:#fff}
+.abody,.tbody{display:none}.open>.abody,.open>.tbody{display:block}
+.abody{border-top:1px solid var(--line)}
+.task{border-bottom:1px solid #e8eeec}.task:last-child{border-bottom:0}
+.thead{display:flex;align-items:center;gap:10px;padding:9px 16px 9px 28px;cursor:pointer}
+.thead .t{flex:1;font-weight:700;min-width:0}.thead .bar{width:130px;flex:none;height:7px}
+@media(max-width:640px){.ahead .bar{width:60px}.thead .bar{width:44px}}
+.tbody{padding:0 12px 10px 28px}
+.sub{display:grid;grid-template-columns:minmax(0,1fr) auto 150px;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid #eef2f1}
+.sub .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sub .title{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pcell{display:flex;align-items:center;gap:6px}.pcell .bar{flex:1;height:8px}.pv{font-variant-numeric:tabular-nums;font-size:13px;width:38px;text-align:right}
+@media(max-width:700px){.sub{grid-template-columns:1fr}.sub .pcell{max-width:240px}}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sub .acts{display:none}.sub:hover .acts,.sub:focus-within .acts,body.editing .sub .acts{display:flex}
+@media(hover:none){.sub .acts{display:flex}}
+.subedit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,max-content));gap:8px 12px;margin-top:8px;padding:10px;background:var(--soft);border-radius:10px}
+.subedit label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.ed{border:1px solid var(--line);border-radius:7px;padding:4px 7px;background:#fff;max-width:100%}
+.ed.w{width:100%;min-width:200px}
 body:not(.editing) .edit-only{display:none!important}
-body.editing .view-only{display:none!important}
-.ed{border:1px solid var(--line);border-radius:6px;padding:2px 5px;background:#fff;max-width:100%}
-.ed.t{width:100%;min-width:160px}
-.ed.n{width:100%}
-.ed.s{width:auto}
-.ed.i{width:58px}
-.ed.d{width:130px}
-.row-actions{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
-.sub-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,max-content));gap:6px 10px;align-items:center;margin-top:4px}
-.sub-edit label{font-size:11px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
-.x{color:var(--bad);border-color:#e9c9c4}
-.ms{display:flex;flex-direction:column;gap:6px}
-.msi{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:center;font-size:13px}
-.msi .dd{font-variant-numeric:tabular-nums;color:var(--mute)}
-.msi.past{opacity:.55}
-.msi.next .tt{font-weight:700}
-.cnt{font-size:12px;color:var(--mute);white-space:nowrap}
-.log{max-height:260px;overflow:auto;font-size:12px}
-.log div{padding:4px 0;border-bottom:1px solid #f0ebe0}
-.log .when{color:var(--mute)}
-dialog{border:1px solid var(--line);border-radius:12px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card)}
-dialog::backdrop{background:rgba(20,18,15,.45)}
-.dlg{padding:18px}
-.dlg h3{margin:0 0 10px}
-.dlg label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
-.dlg input,.dlg select{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff}
-.dlg .hint{font-size:12px;color:var(--mute);margin-top:6px}
-.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
-.banner{background:#fff4dd;border:1px solid #ecd39a;color:#5d4513;border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px}
-.banner.err{background:#fbe7e4;border-color:#e8b5ad;color:#6d241b}
-.muted{color:var(--mute)}
-.hide{display:none!important}
-svg text{font-family:inherit}
-.people{display:flex;flex-direction:column;gap:7px}
-.prow{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px}
-.arearow.grp .an{font-weight:600}
-.arearow.subrow{padding:2px 0 2px 20px}.arearow.subrow .an{font-size:12px;color:var(--mute)}.arearow.subrow .pct{font-weight:500;font-size:12px}
-.bar.thin{height:7px}
-.chev.rot{transform:rotate(90deg)}
-.area,.task{scroll-margin-top:72px}
-.info{margin:0;padding-left:18px;font-size:13px}.info li{margin:4px 0}
-.iss-o{color:#2e7d32}.iss-c{color:#7b4fa0}
-@media(max-width:600px){header{padding:8px 10px;gap:6px}header h1{font-size:15px}header .sub{display:none}header .btn{padding:4px 8px;font-size:12px}header .sp{display:none}}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.col{background:#e3e9e7;border-radius:12px;padding:10px;min-height:120px}
+.col h3{margin:0 0 8px;font-size:15px;display:flex;gap:6px;align-items:center}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;font-size:14px}
+.card .ctx{font-size:12px;color:var(--mute)}
+.card .acts{margin-top:6px}
+
+/* timeline, calendar */
+.weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.weeks{grid-template-columns:1fr 1fr}}@media(max-width:560px){.weeks{grid-template-columns:1fr}}
+.week{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.week h3{margin:0 0 6px}
+.msi{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #e8eeec}
+.msi.past{opacity:.55}.msi.next .tt{color:var(--loden)}
+
+/* team */
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.pcard .top{display:flex;gap:10px;align-items:center}
+.pcard .name{font-family:var(--head);font-weight:700;font-size:18px}
+.focus{background:var(--soft);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:14px}
+.load{display:grid;grid-template-columns:minmax(120px,160px) 1fr 70px;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-weight:700;color:var(--mute);font-size:13px;padding:6px 6px;border-bottom:1px solid var(--line)}
+table.t td{padding:7px 6px;border-bottom:1px solid #eef2f1;vertical-align:top}
+.ok-c{color:var(--ok);font-weight:700}.bad-c{color:var(--alm);font-weight:700}.warn-c{color:#a2700f;font-weight:700}
+
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;max-width:640px;width:calc(100% - 24px);background:#fff}
+dialog::backdrop{background:rgba(15,25,24,.5)}
+.dlg{padding:18px 20px}
+.dlg label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+.dlg input,.dlg select,.dlg textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff}
+.dlg .hint{font-size:13px;color:var(--mute);margin-top:6px}
+.dlg .dacts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.li .tt{font-weight:400;overflow-wrap:anywhere;min-width:0}
+.card .li{align-items:start}.card .li .who{margin-top:1px}
+.arow{display:grid;grid-template-columns:minmax(110px,190px) 1fr 42px 1fr 42px;gap:8px;align-items:center;padding:4px 0}
+@media(max-width:640px){.arow{grid-template-columns:1fr 42px 42px}.arow .bar{display:none}.hbar .me span{display:none}.hbar{padding:8px 12px 6px}.hbtn{padding:4px 8px;font-size:13px}}
+.more{position:relative;display:inline-block}
+.more>summary{list-style:none;cursor:pointer}.more>summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;z-index:25;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:180px;box-shadow:0 8px 24px rgba(20,40,38,.16)}
+.more .menu .btn{text-align:left}
+.ttl{cursor:pointer}.ttl:hover{color:var(--enzian);text-decoration:underline}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+.matrix td.c{cursor:pointer}.matrix td.c:hover{background:var(--soft)}
+.st-started{border:1px solid #ecd39a;background:#fff6dc;color:#6a4d10}
+footer{color:var(--mute);font-size:13px;text-align:center;padding:20px 10px 40px}
 body.view .ro-hide{display:none!important}
-body.pub .pub-hide{display:none!important}
-.ig{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:0 6px;white-space:nowrap;border:1px solid;line-height:17px}
-.ig-ok{background:#e3f1e7;color:#24633a;border-color:#b9dcc4}.ig-teil{background:#fff3d6;color:#7a5a12;border-color:#ecd39a}
-.ig-code{background:#fde6d8;color:#8a3f12;border-color:#f0c2a3}.ig-konzept{background:#eee9f5;color:#5b4a7a;border-color:#d6cce6}
-.ig-fehlt{background:#fbe2df;color:#8a2a1f;border-color:#eab5ad}
-.ign{color:#5d4513;font-size:12px}.ign b{font-weight:600}
-.igrow{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;padding:5px 0;cursor:pointer;font-size:13px}
-.igrow:hover .an{color:var(--acc)}
-.igrow.head{cursor:default;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding-bottom:0}
-.igb{display:flex;align-items:center;gap:6px}.igb .bar{flex:1;height:10px}.igb .pct{width:38px;font-size:12px}
-.stack{height:14px;border-radius:6px;overflow:hidden;display:flex;background:var(--open)}
-.stack i{display:block;height:100%;font-style:normal;font-size:10px;color:#fff;text-align:center;line-height:14px;overflow:hidden}
-@media(max-width:700px){.igrow{grid-template-columns:90px 1fr 1fr}.igrow .stk{grid-column:1/-1}.igrow.head .stk{display:none}}
-.gap{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #f0ebe0;font-size:13px;cursor:pointer}
-.gap:hover .gt{color:var(--acc)}
-.seg.igseg button.on{background:var(--acc2);color:#1d1b17}
-footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:9px 16px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
 </style>
 </head>
 <body>
 <header>
- <div><h1>Projekt-Tracker</h1><div class="sub" id="hSub">–</div></div>
- <div class="sp"></div>
- <span class="pill" id="syncPill">lokal</span>
- <button class="btn ro-hide" id="bEdit" title="Bearbeiten ein/aus">Bearbeiten</button>
- <button class="btn ro-hide" id="bSync" title="Jetzt von GitHub laden">Aktualisieren</button>
- <button class="btn ro-hide" id="bSet">Einstellungen</button>
+ <div class="hbar">
+  <div class="brand"><h1 id="hTitle">Projekt-Tracker</h1><span class="hsub" id="hSub">Projekt-Tracker</span></div>
+  <div class="sp"></div>
+  <label class="me ro-hide"><span>Ich bin</span> <select id="meSel" aria-label="Wer bist du?"></select></label>
+  <span class="pill" id="syncPill">lokal</span>
+  <button class="hbtn ro-hide" id="bEdit" title="Struktur und Details bearbeiten">Bearbeiten</button>
+  <button class="hbtn ro-hide" id="bSync" title="Daten und GitHub jetzt neu laden">Aktualisieren</button>
+  <button class="hbtn ro-hide" id="bSet">Einstellungen</button>
+ </div>
 </header>
+<div class="tabbar"><nav class="tabs" id="tabs" aria-label="Bereiche"></nav></div>
 <main>
  <div id="banner"></div>
- <section class="grid kpis" id="kpis"></section>
- <section class="grid two" style="margin-top:14px">
-  <div class="card"><h2>Fortschritt je Gewerk und Bereich</h2><div id="areaBars"></div>
-   <div class="legend"><span><b style="background:var(--done)"></b>fertig</span><span><b style="background:var(--wip)"></b>in Arbeit (anteilig)</span><span><b style="background:var(--open)"></b>offen</span><span class="muted">gewichtet nach Aufwand · Klick auf ein Gewerk zeigt seine Bereiche</span></div>
-  </div>
-  <div class="grid" style="gap:14px">
-   <div class="card"><h2>Gesamt</h2><div class="donuts" id="donuts"></div></div>
-   <div class="card"><h2>Verlauf (täglich)</h2><div id="burn"></div></div>
-  </div>
- </section>
- <section class="card" id="igCard" style="margin-top:14px">
-  <h2>Konzept vs. Spiel – was ist wirklich im Spiel?</h2>
-  <div class="note" id="igMeta" style="margin-bottom:8px"></div>
-  <div id="igAreas"></div>
-  <div class="legend" id="igLegend"></div>
-  <div class="grid two" style="margin-top:12px">
-   <div><h2 style="margin-top:6px">Größte Abweichungen</h2><div class="note" style="margin-bottom:4px">Arbeitsstand ≥ 50 %, im Spiel aber nicht testbar. Klick springt zur Teilaufgabe.</div><div id="igGap" class="log" style="max-height:340px"></div></div>
-   <div><h2 style="margin-top:6px">Bis zum fertigen Spiel fehlt im Spiel noch</h2><div id="igTodo"></div></div>
-  </div>
- </section>
- <section class="grid two" style="margin-top:14px">
-  <div class="card"><h2>Meilensteine</h2><div class="ms" id="ms"></div>
-   <div class="row-actions edit-only"><button class="btn sm" data-act="addMs">+ Meilenstein</button></div></div>
-  <div class="grid" style="gap:14px">
-   <div class="card"><h2>Offene Arbeit je Person</h2><div class="people" id="people"></div></div>
-   <div class="card"><h2>Fällig in den nächsten 7 Tagen</h2><div id="dueSoon" class="log"></div></div>
-   <div class="card hide" id="hintCard"><h2>Hinweise aus GitHub</h2><div id="hints" class="log"></div></div>
-  </div>
- </section>
-
- <div class="filters">
-  <input type="search" id="fQ" placeholder="Suchen (Titel, Notiz, #Issue) …">
-  <select id="fArea"><option value="">Alle Gewerke</option></select>
-  <select id="fWho"><option value="">Alle Personen</option></select>
-  <select id="fPrio"><option value="">Alle Prioritäten</option><option value="M">Must</option><option value="S">Should</option><option value="C">Could</option></select>
-  <select id="fStat"><option value="">Alle Stände</option><option value="open">offen (0 %)</option><option value="wip">in Arbeit</option><option value="notdone">nicht fertig</option><option value="done">fertig</option></select>
-  <select id="fIg"><option value="">Im Spiel: alle</option><option value="ok">im Spiel testbar</option><option value="teil">teilweise im Spiel</option><option value="code">nur Code/Assets</option><option value="konzept">nur Konzept</option><option value="fehlt">fehlt</option><option value="notok">noch nicht (voll) im Spiel</option><option value="none">nicht bewertet</option></select>
-  <label class="cnt"><input type="checkbox" id="fBlk"> nur Release-Blocker</label>
-  <button class="btn sm" id="bMine">nur meine</button><button class="btn sm" id="bReset2">Filter zurücksetzen</button><button class="btn sm" id="bOpenAll">alle auf</button><button class="btn sm" id="bCloseAll">alle zu</button>
-  <span class="cnt" id="fCount"></span>
- </div>
- <section id="list"></section>
- <div class="row-actions edit-only"><button class="btn" data-act="addArea">+ Gewerk</button></div>
-
- <section class="grid two" style="margin-top:14px">
-  <div class="card"><h2>Letzte Änderungen</h2><div class="log" id="log"></div></div>
-  <div class="card"><h2>So bleibt der Tracker aktuell</h2>
-   <ul class="info">
-    <li><b>Änderungen der anderen</b> kommen von selbst: alle 60 s und sobald du den Tab wieder öffnest. Sofort: <i>Aktualisieren</i>.</li>
-    <li><b>Zwei Werte je Teilaufgabe:</b> <i>Fortschritt %</i> ist der Arbeitsstand (Konzept, Code, Grafik, Ton – auch wenn noch nichts davon im Spiel ist). <i>Im Spiel</i> sagt, was man in der exe tatsächlich testen kann. Erst „im Spiel testbar“ zählt für den Release.</li>
-    <li><b>Fortschritt trägt ihr selbst ein</b> (<i>Bearbeiten</i> → 0/25/50/75/100). GitHub-Änderungen am Code ändern die Prozente nicht automatisch.</li>
-    <li><b>Verknüpfte Issues und PRs</b> zeigen ihren Status live (● offen, ✓ geschlossen). Ist ein <i>Issue</i> geschlossen, die Teilaufgabe aber nicht bei 100 %, erscheint oben ein Hinweis mit Ein-Klick-Übernahme. Bei PRs nicht: gemergt heißt nicht fertig.</li>
-    <li><b>Neue Tracker-Version</b> im Repo: Oben erscheint ein Hinweis. Dann die Datei <code>tools/tracker/index.html</code> neu herunterladen bzw. <code>git pull</code>. Eure Daten bleiben erhalten, sie liegen getrennt auf dem Branch.</li>
-    <li><b>Token abgelaufen</b> (rote Meldung, Fehler 401): neuen Token erzeugen, unter <i>Einstellungen</i> einfügen.</li>
-    <li><b>Nicht nötig:</b> Merge, Pull Request oder CI. Jede Änderung ist direkt ein Commit auf <code>tracker-data</code>.</li>
-   </ul>
-  </div>
-  <div class="card"><h2>Daten</h2>
-   <p class="muted" style="margin-top:0">Aufbau: Gewerk → Bereich → Teilaufgabe. Fortschritt eines Bereichs = Mittel seiner Teilaufgaben, gewichtet nach Aufwand (klein = 1, mittel = 2, groß = 3). Gewerke und Gesamt genauso. „Must-Fortschritt“ zählt nur Must-Teilaufgaben und ist die ehrlichere Zahl für den Release. „Im Spiel testbar“ zählt testbar = 1, teilweise = ½, alles andere = 0, ebenfalls nach Aufwand gewichtet; Teilaufgaben ohne Spielbezug (Orga, Tests, Store) sind nicht bewertet.</p>
-   <div class="row-actions ro-hide"><button class="btn sm" id="bExport">JSON exportieren</button><label class="btn sm">JSON importieren<input type="file" id="fImport" accept=".json" class="hide"></label><button class="btn sm x pub-hide" id="bReset">Auf Startdaten zurücksetzen</button></div>
-   <div class="note" id="metaNote"></div>
-  </div>
- </section>
+ <div id="view"></div>
 </main>
-<footer>Tracker-Version <span id="ftVer"></span> · Daten liegen im Repo auf dem Branch <code id="ftBranch">tracker-data</code> (nie nach main mergen). Jede Änderung ist ein Commit mit Name und Zeit.</footer>
+<footer>Tracker-Version <span id="ftVer"></span>. Daten: Branch <code id="ftBranch">tracker-data</code> im Repo (nie nach main mergen). Jede Änderung ist ein Commit mit Name und Zeit.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<dialog id="dAsk"><form method="dialog" class="dlg" id="askForm"><h3 id="askT"></h3><div id="askBody"></div>
- <div class="acts"><button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn pri" value="ok" id="askOk">OK</button></div></form></dialog>
+<dialog id="dAsk"><form method="dialog" class="dlg"><h2 id="askT"></h2><div id="askBody"></div>
+ <div class="dacts"><button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn pri" value="ok" id="askOk">OK</button></div></form></dialog>
 <dialog id="dSet"><form method="dialog" class="dlg" id="setForm">
- <h3>Einstellungen</h3>
- <label>Wer bist du?</label><select id="sUser"></select>
- <label>GitHub-Token (bleibt nur in diesem Browser)</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_… oder ghp_…">
- <div class="hint">Mit dem Token liest und schreibt der Tracker die Daten im Repo, damit alle denselben Stand sehen. Er bleibt nur in diesem Browser. Nie in Dateien, Chats oder Screenshots.</div>
- <label>Repo (owner/name)</label><input id="sRepo">
- <label>Daten-Branch</label><input id="sBranch">
- <label>Pfad der Datendatei</label><input id="sPath">
- <label>Automatisch neu laden alle … Sekunden (0 = aus)</label><input id="sPoll" type="number" min="0" step="1">
- <div class="acts">
+ <h2>Einstellungen</h2>
+ <label for="sUser">Wer bist du?</label><select id="sUser"></select>
+ <label for="sTok">GitHub-Token (bleibt nur in diesem Browser)</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_… oder ghp_…">
+ <div class="hint">Damit liest und speichert der Tracker die Daten im Repo und zeigt PRs, Issues, CI und Builds live. Rechte: Contents lesen und schreiben, Issues, Pull requests und Actions lesen (fine-grained) oder Scope <code>repo</code> (classic). Nie in Dateien, Chats oder Screenshots.</div>
+ <label for="sRepo">Repo (owner/name)</label><input id="sRepo">
+ <label for="sBranch">Daten-Branch</label><input id="sBranch">
+ <label for="sPath">Pfad der Datendatei</label><input id="sPath">
+ <label for="sPoll">Daten neu laden alle … Sekunden (0 = aus)</label><input id="sPoll" type="number" min="0" step="1">
+ <div class="dacts">
   <button class="btn" value="cancel">Abbrechen</button>
   <button class="btn" id="sTest" value="test" type="button">Verbindung testen</button>
-  <button class="btn pri" value="save" id="sSave">Speichern</button>
+  <button class="btn pri" value="save">Speichern</button>
  </div>
- <div class="hint" id="sMsg"></div>
+ <div class="hint" id="sMsg" role="status"></div>
 </form></dialog>
-
-<script>
-const SEED_AREAS=[];
-const SEED_MILESTONES=[];
-</script>
 <script>
 "use strict";
-// ---------- Basics ----------
+// ================= Basics =================
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return d+"."+m+"."+(y||"").slice(2)};
-const wd=iso=>["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(iso+"T12:00:00").getDay()];
-const daysTo=iso=>Math.round((new Date(iso+"T12:00:00")-new Date(todayISO()+"T12:00:00"))/864e5);
+const isoOf=dt=>dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
+const fmtD=iso=>{if(!iso)return"";const[y,m,d]=String(iso).slice(0,10).split("-");return d+"."+m+"."};
+const fmtDY=iso=>{if(!iso)return"";const[y,m,d]=String(iso).slice(0,10).split("-");return d+"."+m+"."+(y||"").slice(2)};
+const wd=iso=>["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(String(iso).slice(0,10)+"T12:00:00").getDay()];
+const daysTo=iso=>Math.round((new Date(String(iso).slice(0,10)+"T12:00:00")-new Date(todayISO()+"T12:00:00"))/864e5);
+const ago=ts=>{if(!ts)return"";const m=Math.round((Date.now()-new Date(ts).getTime())/60000);if(m<1)return"gerade eben";if(m<60)return"vor "+m+" Min.";const h=Math.round(m/60);if(h<24)return"vor "+h+" Std.";const d=Math.round(h/24);return d===1?"gestern":"vor "+d+" Tagen"};
+const timeDE=ts=>new Date(ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+const eur=n=>(+n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const PRIO={M:"Must",S:"Should",C:"Could"}, WLAB={1:"klein",2:"mittel",3:"groß"}, LANES={game:"Game",studio:"Studio",orga:"Orga"};
-const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui",pending:"wh_tracker_pending"};
-// "Im Spiel": what can actually be tested in the built game (ig), independent of the work progress p.
-const IG={ok:{l:"im Spiel testbar",s:"im Spiel",c:"#3c8d5a",v:1},teil:{l:"teilweise im Spiel testbar",s:"teilweise",c:"#d9a03a",v:.5},
- code:{l:"Code/Assets vorhanden, im Spiel aber nicht erreichbar",s:"nur Code",c:"#d9773a",v:0},konzept:{l:"nur Konzept/Plan, kein lauffähiger Code",s:"nur Konzept",c:"#8a6fb0",v:0},
- fehlt:{l:"fehlt noch ganz",s:"fehlt",c:"#b9483b",v:0}};
-const IG_ORDER=["ok","teil","code","konzept","fehlt"];
-const rated=s=>!!IG[s.ig];
-function aggIg(subs){let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
- return{W,pct:W?V/W*100:0,n,cnt:IG_ORDER.reduce((x,k)=>x+n[k],0)}}
-const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?" · geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
+const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui",pending:"wh_tracker_pending",live:"wh_tracker_live"};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsJSON=k=>{try{return JSON.parse(lsGet(k)||"null")||{}}catch(e){return {}}};
+const DEFAULT_PEOPLE=[{k:"J",n:"Joshua",c:"#b5762a"},{k:"S",n:"Sebastian",c:"#2d5a4a"},{k:"M",n:"Matthias",c:"#4c63a8"},{k:"A",n:"Game-Agent",c:"#6f7d7a"},{k:"B",n:"Studio-Agent",c:"#94677f"},{k:"",n:"offen",c:"#a9b4b1"}];
+const HUMANS=k=>["J","S","M"].includes(k);
 
-const DEFAULT_PEOPLE=[
- {k:"J",n:"Joshua",c:"#c8862b"},{k:"S",n:"Sebastian",c:"#2f6f68"},{k:"M",n:"Matthias",c:"#5b6fb5"},
- {k:"A",n:"Game-Agent",c:"#7d7668"},{k:"B",n:"Studio-Agent",c:"#a0708a"},{k:"",n:"offen",c:"#b8b1a2"}];
+// "Im Spiel": what can be tested in the built game, independent of the work progress p.
+const IG={ok:{l:"im Spiel testbar",s:"im Spiel",c:"#3c8d5a",v:1},teil:{l:"teilweise im Spiel testbar",s:"teilweise",c:"#d9a03a",v:.5},
+ code:{l:"Code/Assets vorhanden, im Spiel aber nicht erreichbar",s:"nur Code",c:"#d9773a",v:0},konzept:{l:"nur Konzept/Plan, kein lauffähiger Code",s:"nur Konzept",c:"#8a6fb0",v:0},
+ fehlt:{l:"fehlt noch ganz",s:"fehlt",c:"#c2413b",v:0}};
+const IG_ORDER=["ok","teil","code","konzept","fehlt"];
+const rated=s=>!!IG[s.ig];
+// Work state: explicit st (doing/review/blocked) or derived from p.
+const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},doing:{l:"in Arbeit",c:"#2d5a4a"},review:{l:"zur Prüfung",c:"#2f5d9e"},blocked:{l:"blockiert",c:"#c2413b"},done:{l:"fertig",c:"#3c8d5a"}};
+const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
+const isActive=s=>s.st==="doing"&&s.p<100;
 
-function buildSeed(){
- const areas=SEED_AREAS.map((a,ai)=>({id:"a"+(ai+1),t:a.t,lane:a.lane,tasks:a.tasks.map((t,ti)=>({
-  id:"a"+(ai+1)+"t"+(ti+1),t:t.t,d:t.d||"",subs:t.subs.map((s,si)=>({
-   id:"a"+(ai+1)+"t"+(ti+1)+"s"+(si+1),t:s[0],p:s[1],w:s[2],o:s[3],prio:s[4]||t.prio||"M",iss:s[5]||"",due:s[6]||"",blk:(s[7]||"").includes("B"),note:s[8]||""}))}))}));
- const milestones=SEED_MILESTONES.map((m,i)=>({id:"m"+(i+1),t:m[0],d:m[1],done:false}));
- const d={schema:3,meta:{title:"WOLLHORN",release:"2026-12-28",created:todayISO(),
-  note:"Startwerte geschätzt von Claude nach Repo-Stand 03.12.2026 abends (Commit 0c130a0): gemergte PRs, offene Issues, STATUS.md, RELEASE_PLAN_V2, GDD. Code im Repo heißt nicht automatisch fertig im Spiel – bitte im Team prüfen und korrigieren."},
-  people:DEFAULT_PEOPLE,areas,milestones,history:[],log:[{at:new Date().toISOString(),by:"Claude",m:"Startdaten angelegt"}]};
- snapshot(d); return d;
-}
-
-// ---------- Progress math ----------
-function aggSubs(subs){let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
- return{W,pct:W?P/W:0,done:W?dW/W*100:0,wip:W?wW/W*100:0,n:subs.length}}
-const allSubs=d=>d.areas.flatMap(a=>a.tasks.flatMap(t=>t.subs));
-function snapshot(d){const all=aggSubs(allSubs(d)).pct,must=aggSubs(allSubs(d).filter(s=>s.prio==="M")).pct;
- const day=todayISO();const h=d.history||(d.history=[]);const last=h[h.length-1];
- const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10};
- if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
-const subStatus=s=>s.p>=100?"done":s.p>0?"wip":"open";
-
-// ---------- State ----------
-const TRACKER_VERSION="1.2.0";
+const TRACKER_VERSION="2.0.0";
 const PUBLIC_BUILD=true;
-const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, REPO_URL="https://github.com/joshuaschuster30-gif/wollhorn";
-let issues={}, issuesAt=0, newVersion=null;
+const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
+const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
+
 let cfg=Object.assign({user:"S",token:"",repo:"joshuaschuster30-gif/wollhorn",branch:"tracker-data",path:"tracker/progress.json",poll:60},lsJSON(LS.cfg));
-let ui=Object.assign({open:{},editSub:null},lsJSON(LS.ui));
-let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null, deferRender=false;
-// Unsaved operations survive a closed tab or a lost connection: they are kept per data source and replayed on the newest file.
-const srcKey=()=>cfg.repo+"|"+cfg.branch+"|"+cfg.path;
-const savePending=()=>lsSet(LS.pending,JSON.stringify({src:srcKey(),ops:pending}));
-function restorePending(){const p=lsJSON(LS.pending);if(p&&p.src===srcKey()&&Array.isArray(p.ops)&&p.ops.length)pending=p.ops}
-// A remote update must not throw away what someone is typing: render later, when the field loses focus.
-const isTyping=()=>{const a=document.activeElement;return !!(a&&a.matches&&a.matches("input.ed,select.ed,#fQ"))&&!!a.closest("#list,.filters")};
-function renderSafe(){if(isTyping()){deferRender=true;return}render()}
+let ui=Object.assign({open:{},editSub:null,tab:"start",taskView:"list",f:{}},lsJSON(LS.ui));
+let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null, deferRender=false, newVersion=null;
+let live=Object.assign({issues:{},at:0},lsJSON(LS.live));
+// Time of the previous visit: changes by others after it are marked as new.
+const prevSeen=lsGet("wh_tracker_seen")||"";const markSeen=()=>lsSet("wh_tracker_seen",new Date().toISOString());
 const saveUI=()=>lsSet(LS.ui,JSON.stringify(ui));
 const saveCfg=()=>lsSet(LS.cfg,JSON.stringify(cfg));
 const saveLocal=()=>{if(!VIEW_ONLY)lsSet(LS.data,JSON.stringify(data))};
-const useRemote=()=>!!(cfg.token&&cfg.repo&&cfg.branch&&cfg.path);
-const personName=k=>((data.people||DEFAULT_PEOPLE).find(p=>p.k===k)||{n:k||"offen"}).n;
-const person=k=>(data.people||DEFAULT_PEOPLE).find(p=>p.k===k)||{k,n:k||"offen",c:"#b8b1a2"};
+const saveLive=()=>lsSet(LS.live,JSON.stringify(live));
+const useRemote=()=>!!(cfg.token&&cfg.repo&&cfg.branch&&cfg.path)&&!VIEW_ONLY;
+const people=()=>data.people||DEFAULT_PEOPLE;
+const person=k=>people().find(p=>p.k===(k||""))||{k,n:k||"offen",c:"#a9b4b1"};
+const personName=k=>person(k).n;
+const srcKey=()=>cfg.repo+"|"+cfg.branch+"|"+cfg.path;
+const savePending=()=>lsSet(LS.pending,JSON.stringify({src:srcKey(),ops:pending}));
+function restorePending(){const p=lsJSON(LS.pending);if(p&&p.src===srcKey()&&Array.isArray(p.ops)&&p.ops.length)pending=p.ops}
 
-// ---------- Operations (replayed on the latest remote file to merge concurrent edits) ----------
+// ================= Progress math =================
+function aggSubs(subs){let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
+ return{W,pct:W?P/W:0,done:W?dW/W*100:0,wip:W?wW/W*100:0,n:subs.length}}
+function aggIg(subs){let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
+ return{W,pct:W?V/W*100:0,n,cnt:IG_ORDER.reduce((x,k)=>x+n[k],0)}}
+const allSubs=d=>d.areas.flatMap(a=>a.tasks.flatMap(t=>t.subs));
+function* eachSub(d){for(const a of d.areas)for(const t of a.tasks)for(const s of t.subs)yield{a,t,s}}
+function snapshot(d){const subs=allSubs(d),all=aggSubs(subs).pct,must=aggSubs(subs.filter(s=>s.prio==="M")).pct,ig=aggIg(subs.filter(s=>s.prio==="M")).pct;
+ const day=todayISO();const h=d.history||(d.history=[]);const last=h[h.length-1];
+ const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10,ig:Math.round(ig*10)/10};
+ if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
+function emptyData(){return{schema:3,meta:{title:"WOLLHORN",release:"2026-12-28",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],history:[],log:[]}}
+function buildSeed(){const d=SEED_DATA?JSON.parse(JSON.stringify(SEED_DATA)):emptyData();snapshot(d);return d}
+function normalize(){
+ data.people=data.people&&data.people.length?data.people:DEFAULT_PEOPLE;data.meta=data.meta||{};
+ for(const k of TOP_COLLS)if(!Array.isArray(data[k]))data[k]=[];data.log=data.log||[];data.history=data.history||[];
+ for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){s.p=Math.max(0,Math.min(100,+s.p||0));s.w=+s.w||1;s.prio=s.prio||"M"}}
+
+// ================= Operations (replayed on the newest remote file) =================
 function findNode(d,id){
  for(const [ai,a] of d.areas.entries()){if(a.id===id)return{node:a,arr:d.areas,i:ai,kind:"area"};
   for(const [ti,t] of a.tasks.entries()){if(t.id===id)return{node:t,arr:a.tasks,i:ti,kind:"task",area:a};
    for(const [si,s] of t.subs.entries())if(s.id===id)return{node:s,arr:t.subs,i:si,kind:"sub",task:t,area:a}}}
- for(const [mi,m] of (d.milestones||[]).entries())if(m.id===id)return{node:m,arr:d.milestones,i:mi,kind:"ms"};
+ for(const c of TOP_COLLS.slice(1))for(const [i,m] of (d[c]||[]).entries())if(m.id===id)return{node:m,arr:d[c],i,kind:c};
  return null}
 function applyOp(d,op){
  if(op.k==="set"){const f=findNode(d,op.id);if(f)Object.assign(f.node,op.f)}
- else if(op.k==="add"){let arr;if(op.coll==="areas")arr=d.areas;else if(op.coll==="milestones")arr=(d.milestones||(d.milestones=[]));
+ else if(op.k==="add"){let arr;if(TOP_COLLS.includes(op.coll)&&!op.parent)arr=(d[op.coll]||(d[op.coll]=[]));
   else{const f=findNode(d,op.parent);if(!f)return;arr=f.node[op.coll]}
-  if(!arr.some(x=>x.id===op.item.id))arr.push(JSON.parse(JSON.stringify(op.item)))}
+  if(arr&&!arr.some(x=>x.id===op.item.id))arr.push(JSON.parse(JSON.stringify(op.item)))}
  else if(op.k==="del"){const f=findNode(d,op.id);if(f)f.arr.splice(f.i,1)}
  else if(op.k==="log"){(d.log||(d.log=[])).unshift(op.e);if(d.log.length>300)d.log.length=300}
+ else if(op.k==="pset"){const ppl=d.people||(d.people=JSON.parse(JSON.stringify(DEFAULT_PEOPLE)));const p=ppl.find(x=>x.k===op.p);if(p)Object.assign(p,op.f)}
+ else if(op.k==="meta"){d.meta=d.meta||{};for(const [k,v] of Object.entries(op.f)){if(v&&typeof v==="object"&&!Array.isArray(v))d.meta[k]=Object.assign({},d.meta[k]||{},v);else d.meta[k]=v}}
 }
 function commit(ops,msg){
+ if(VIEW_ONLY)return;
  ops=[].concat(ops);const e={at:new Date().toISOString(),by:personName(cfg.user),m:msg};ops.push({k:"log",e});
  for(const op of ops)applyOp(data,op);
  data.meta.updated=e.at;data.meta.updatedBy=e.by;snapshot(data);saveLocal();saveUI();
  if(useRemote()){pending.push(...ops);savePending();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}
- render();
+ render();toast(msg);
 }
+const stamp=()=>({by:personName(cfg.user),at:new Date().toISOString()});
+// Field changes of a subtask with the side effects that keep states consistent.
+function subPatch(s,f){
+ const o=Object.assign({},f,{upd:stamp()});
+ if("p" in f&&+f.p>=100&&s.p<100){o.doneAt=new Date().toISOString();o.st=""}
+ if("p" in f&&+f.p<100&&s.p>=100)o.doneAt="";
+ if("st" in f)o.stAt=new Date().toISOString();
+ if("ig" in f||"ign" in f){o.igAt=todayISO();o.igBy=personName(cfg.user)}
+ return o}
 
-// ---------- GitHub REST (contents API on the data branch) ----------
+// ================= GitHub REST =================
 const api=(p,o={})=>fetch("https://api.github.com/repos/"+cfg.repo+p,Object.assign({cache:"no-store"},o,{headers:Object.assign({
  "Accept":"application/vnd.github+json","Authorization":"Bearer "+cfg.token.trim(),"X-GitHub-Api-Version":"2022-11-28"},o.headers||{})}));
 const b64e=s=>{const b=new TextEncoder().encode(s);let r="";for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(r)};
@@ -382,7 +396,9 @@ async function ensureBranch(){
  r=await api("/git/refs",{method:"POST",body:JSON.stringify({ref:"refs/heads/"+cfg.branch,sha:base})});
  if(!r.ok)throw new Error("Branch anlegen fehlgeschlagen ("+r.status+")")}
 
-async function loadRemote(initial){
+const pendingCount=()=>pending.filter(o=>o.k==="log").length;
+const okPill=()=>setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");
+async function loadRemote(){
  if(!useRemote())return;
  setPill("lädt …","");
  try{
@@ -391,27 +407,17 @@ async function loadRemote(initial){
   if(g.missing){remoteOK=false;showBanner(`Auf GitHub gibt es die Datendatei noch nicht (<code>${esc(cfg.branch)}:${esc(cfg.path)}</code>). <button class="btn sm pri" id="bCreate">Jetzt mit dem aktuellen Stand anlegen</button>`,"");
    const b=$("#bCreate");if(b)b.onclick=createRemote;setPill("Datei fehlt","warn");return}
   if(!g.data||g.data.schema!==3){remoteOK=false;setPill("anderes Format","err");showBanner("Die Datendatei auf GitHub hat ein unbekanntes Format. Bitte exportieren und prüfen.","err");return}
-  remoteOK=true;lastErr="";if(PUBLIC_BUILD)document.body.classList.remove("view");
+  remoteOK=true;lastErr="";document.body.classList.remove("view");
   if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); renderSafe(); }
-  showBanner("");loadIssues();
-  if(pending.length){setPill(pending.filter(o=>o.k==="log").length+" ungespeichert","warn");sync()}
-  else setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");
- }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben vorerst lokal.","err")}
-}
-async function loadIssues(force){
- if(!useRemote()||!remoteOK)return;if(!force&&Date.now()-issuesAt<300000)return;
- try{const map={};for(let pg=1;pg<=10;pg++){const r=await api("/issues?state=all&per_page=100&page="+pg);if(!r.ok)break;const j=await r.json();
-   for(const it of j)map[String(it.number)]={state:it.state,title:it.title,pr:!!it.pull_request};if(j.length<100)break}
-  issues=map;issuesAt=Date.now();render()}catch(e){}
- try{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}
-  else{const r=await api("/contents/tools/tracker/version.txt?ref=main&_="+Date.now());if(r.ok){const j=await r.json();v=b64d(j.content).trim()}}
-  {const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return (p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null;renderSafe()}}catch(e){}
+  showBanner("");
+  if(pending.length){setPill(pendingCount()+" ungespeichert","warn");sync()}else okPill();
+ }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben im Browser und werden nachgeholt.","err")}
 }
 async function createRemote(){
  try{setPill("legt an …","");await ensureBranch();snapshot(data);
   const r=await ghPut(data,null,"tracker: create progress data ("+personName(cfg.user)+")");
   if(r.conflict){await loadRemote();return}
-  sha=r.sha;remoteOK=true;showBanner("");setPill("synchron","ok");render()}
+  sha=r.sha;remoteOK=true;showBanner("");okPill();render()}
  catch(e){showBanner("Anlegen fehlgeschlagen: "+esc(e.message),"err");setPill("Fehler","err")}}
 async function sync(){
  if(syncing||!pending.length||!useRemote())return;syncing=true;setPill("speichert …","");
@@ -427,229 +433,581 @@ async function sync(){
    if(r.conflict){await new Promise(res=>setTimeout(res,400+attempt*600));continue}
    sha=r.sha;pending.splice(0,ops.length);savePending();remoteOK=true;lastErr="";
    const extra=pending.slice();data=merged;for(const op of extra)applyOp(data,op);
-   normalize();saveLocal();renderSafe();setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");showBanner("");
+   normalize();saveLocal();renderSafe();okPill();showBanner("");
    syncing=false;if(pending.length)sync();return}
   throw new Error("Konflikt nach mehreren Versuchen")
- }catch(e){setPill(pending.filter(o=>o.k==="log").length+" nicht gespeichert","err");showBanner("Speichern auf GitHub fehlgeschlagen: "+esc(e.message)+" – Änderungen sind lokal gesichert, neuer Versuch in 30 s.","err");setTimeout(sync,30000)}
+ }catch(e){setPill(pendingCount()+" nicht gespeichert","err");showBanner("Speichern auf GitHub fehlgeschlagen: "+esc(e.message)+" – Änderungen sind im Browser gesichert, neuer Versuch in 30 s.","err");setTimeout(sync,30000)}
  syncing=false}
 function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setInterval(()=>{if(syncing)return;if(pending.length)sync();else if(!document.hidden)loadRemote()},Math.max(15,+cfg.poll)*1000)}
 
-// ---------- Rendering ----------
-function setPill(t,c){const p=$("#syncPill");p.textContent=t;p.className="pill "+(c||"")}
+// ================= GitHub live data (PRs, issues, CI, builds, repo status) =================
+let liveBusy=false;
+async function getJSON(p){const r=await api(p);if(!r.ok){const e=new Error(r.status===403||r.status===404?"kein Zugriff ("+r.status+")":"HTTP "+r.status);e.status=r.status;throw e}return r.json()}
+async function getText(path){const j=await getJSON("/contents/"+encPath(path)+"?ref=main&_="+Date.now());return b64d(j.content)}
+async function loadLive(force){
+ if(!useRemote()||liveBusy)return;if(!force&&Date.now()-(live.at||0)<280000)return;liveBusy=true;
+ const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
+ await Promise.all([
+  part("issues",async()=>{const map={};for(let pg=1;pg<=10;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&page="+pg);
+    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at};if(j.length<100)break}
+   live.issues=map}),
+  part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name)}))}),
+  part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref}))}),
+  part("runs",async()=>{const j=await getJSON("/actions/runs?branch=main&per_page=8");live.runs=(j.workflow_runs||[]).map(r=>({id:r.id,name:r.name,status:r.status,concl:r.conclusion,at:r.created_at,sha:(r.head_sha||"").slice(0,7),url:r.html_url,ev:r.event}))}),
+  part("artifacts",async()=>{const j=await getJSON("/actions/artifacts?per_page=30");live.artifacts=(j.artifacts||[]).filter(a=>!a.expired).map(a=>({name:a.name,at:a.created_at,run:a.workflow_run&&a.workflow_run.id,branch:a.workflow_run&&a.workflow_run.head_branch,sha:a.workflow_run&&(a.workflow_run.head_sha||"").slice(0,7),size:a.size_in_bytes}))}),
+  part("commits",async()=>{const j=await getJSON("/commits?sha=main&per_page=12");live.commits=j.map(c=>({sha:c.sha.slice(0,7),msg:(c.commit.message||"").split("\n")[0],at:c.commit.committer&&c.commit.committer.date,who:(c.author&&c.author.login)||(c.commit.author&&c.commit.author.name)}))}),
+  part("status",async()=>{live.status=await getText("docs/STATUS.md")}),
+  part("decisions",async()=>{live.decisions=parseDecisions(await getText("docs/DECISIONS.md"))}),
+  part("version",async()=>{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}else v=(await getText("tools/tracker/version.txt")).trim();
+   const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return(p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null})
+ ]);
+ live.err=err;live.at=Date.now();liveBusy=false;saveLive();renderSafe();
+}
+function parseDecisions(md){
+ const rows=md.split("\n").filter(l=>/^\|\s*[DV]-\d+/.test(l)).map(l=>l.split("|").slice(1,-1).map(c=>c.trim()));
+ return rows.slice(0,80).map(c=>({id:c[0],date:c[1],text:c[2],why:c[3],by:c[c.length-1]}))}
+function mdInline(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')}
+function statusSection(md){if(!md)return"";const m=md.split(/\n## /);const sec=m.find(x=>/^Aktuell/.test(x))||"";
+ return sec.split("\n").slice(1).filter(l=>l.trim().startsWith("- ")).map(l=>`<li>${mdInline(l.trim().slice(2))}</li>`).join("")}
+const ghUrl=p=>"https://github.com/"+cfg.repo+p;
+
+// ================= Small UI helpers =================
+function setPill(t,c){const p=$("#syncPill");if(p){p.textContent=t;p.className="pill "+(c||"")}}
 function showBanner(h,c){$("#banner").innerHTML=h?`<div class="banner ${c||""}">${h}</div>`:""}
-function normalize(){data.people=data.people||DEFAULT_PEOPLE;data.milestones=data.milestones||[];data.log=data.log||[];data.history=data.history||[];data.meta=data.meta||{};
- for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){s.p=Math.max(0,Math.min(100,+s.p||0));s.w=+s.w||1;s.prio=s.prio||"M"}}
-
-function donut(pct,label,color,sub){const r=42,c=2*Math.PI*r,v=Math.max(0,Math.min(100,pct));
- return `<div class="donut"><svg width="112" height="112" viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#e8e2d4" stroke-width="13"/>
- <circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 56 56)"/>
- <text x="56" y="61" text-anchor="middle" font-size="21" font-weight="700" fill="#23211d">${Math.round(v)}%</text></svg><div><b style="color:var(--ink)">${label}</b></div><div>${sub||""}</div></div>`}
-function bar(a,cls){return `<div class="bar ${cls||""}"><i class="d" style="width:${a.done}%"></i><i class="w" style="width:${a.wip}%"></i></div>`}
-function whoBadge(k){const p=person(k);return `<span class="who" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
-
-function burnChart(){
- const h=data.history||[];const rel=data.meta.release||"2026-12-28";
- const start=h.length?h[0].d:todayISO();
- const W=520,H=190,L=34,R=10,T=10,B=26;
- const t0=new Date(start+"T12:00:00").getTime(),t1=Math.max(new Date(rel+"T12:00:00").getTime(),t0+864e5*7);
- const x=d=>L+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(W-L-R),y=v=>T+(100-v)/100*(H-T-B);
- let g="";for(const v of[0,25,50,75,100])g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#ece6da"/><text x="${L-6}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="#8a8476">${v}</text>`;
- const tx=x(todayISO());g+=`<line x1="${tx}" x2="${tx}" y1="${T}" y2="${H-B}" stroke="#c8862b" stroke-dasharray="3 3"/><text x="${tx}" y="${H-8}" font-size="10" text-anchor="middle" fill="#c8862b">heute</text>`;
- g+=`<text x="${W-R}" y="${H-8}" font-size="10" text-anchor="end" fill="#8a8476">Release ${fmtD(rel)}</text>${start!==todayISO()?`<text x="${L}" y="${H-8}" font-size="10" fill="#8a8476">${fmtD(start)}</text>`:""}`;
- if(h.length){const st=h[0];g+=`<line x1="${x(st.d)}" y1="${y(st.must)}" x2="${x(rel)}" y2="${y(100)}" stroke="#2f6f68" stroke-opacity=".35" stroke-dasharray="5 4"/>`}
- const line=(k,col)=>{if(!h.length)return"";const pts=h.map(e=>x(e.d)+","+y(e[k])).join(" ");return `<polyline fill="none" stroke="${col}" stroke-width="2.4" points="${pts}"/>`+h.map(e=>`<circle cx="${x(e.d)}" cy="${y(e[k])}" r="2.8" fill="${col}"><title>${fmtD(e.d)}: ${e[k]} %</title></circle>`).join("")};
- g+=line("all","#c8862b")+line("must","#2f6f68");
- return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}</svg><div class="legend"><span><b style="background:#2f6f68"></b>Must</span><span><b style="background:#c8862b"></b>Gesamt</span><span class="muted">gestrichelt: nötiges Tempo bis Release (Must)</span></div>`}
-
-function matches(s,t,a){
- const q=$("#fQ").value.trim().toLowerCase(),fa=$("#fArea").value,fw=$("#fWho").value,fp=$("#fPrio").value,fs=$("#fStat").value,fb=$("#fBlk").checked,fi=$("#fIg").value;
- if(fi){if(fi==="none"?rated(s):fi==="notok"?(!rated(s)||s.ig==="ok"):s.ig!==fi)return false}
- if(fa&&a.id!==fa)return false;if($("#fWho").selectedIndex>0&&(s.o||"")!==fw)return false;
- if(fp&&s.prio!==fp)return false;if(fb&&!s.blk)return false;
- const st=subStatus(s);if(fs==="open"&&st!=="open"||fs==="wip"&&st!=="wip"||fs==="done"&&st!=="done"||fs==="notdone"&&st==="done")return false;
- if(q){const hay=(s.t+" "+s.note+" "+(s.ign||"")+" "+t.t+" "+a.t+" #"+s.iss).toLowerCase();if(!hay.includes(q))return false}
- return true}
-const filterActive=()=>!!($("#fQ").value.trim()||$("#fArea").value||$("#fWho").selectedIndex>0||$("#fPrio").value||$("#fStat").value||$("#fIg").value||$("#fBlk").checked);
-
-function render(){
- if(!data)return;
- const subs=allSubs(data),all=aggSubs(subs),must=aggSubs(subs.filter(s=>s.prio==="M")),should=aggSubs(subs.filter(s=>s.prio==="S")),could=aggSubs(subs.filter(s=>s.prio==="C"));
- const rel=data.meta.release||"2026-12-28",dl=daysTo(rel);
- const nDone=subs.filter(s=>s.p>=100).length,nWip=subs.filter(s=>s.p>0&&s.p<100).length,nOpen=subs.filter(s=>!s.p).length;
- const blk=subs.filter(s=>s.blk),blkOpen=blk.filter(s=>s.p<100);
- const late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0);
- const igM=aggIg(subs.filter(s=>s.prio==="M"));
- $("#hSub").textContent=(data.meta.updated?"zuletzt geändert "+new Date(data.meta.updated).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" von "+(data.meta.updatedBy||"?"):"")+(VIEW_ONLY?"":" · du bist "+personName(cfg.user));
- // Tempo: Must-Punkte pro Tag seit Beginn vs. nötig
- const h=data.history;let pace="";
- if(h.length>1){const f=h[0],l=h[h.length-1],dd=Math.max(1,daysTo(l.d)-daysTo(f.d));const per=(l.must-f.must)/dd;const need=dl>0?(100-l.must)/dl:Infinity;pace=`Tempo ${per.toFixed(1)} %/Tag, nötig ${isFinite(need)?need.toFixed(1):"–"} %/Tag`}
- else pace=dl>0?`nötig ${((100-must.pct)/dl).toFixed(1)} Must-%/Tag bis Release`:"";
- $("#kpis").innerHTML=`
-  <div class="card kpi"><div class="l">Must-Fortschritt</div><div class="v" style="color:var(--must)">${must.pct.toFixed(0)} %</div><div class="s">${pace}</div></div>
-  <div class="card kpi"><div class="l">Im Spiel testbar (Must)</div><div class="v" style="color:${IG.ok.c}">${igM.pct.toFixed(0)} %</div><div class="s">${igM.n.ok} testbar · ${igM.n.teil} teilweise · ${igM.cnt-igM.n.ok-igM.n.teil} nicht im Spiel (${igM.cnt} bewertet)</div></div>
-  <div class="card kpi"><div class="l">Gesamt</div><div class="v">${all.pct.toFixed(0)} %</div><div class="s">${nDone} fertig · ${nWip} in Arbeit · ${nOpen} offen</div></div>
-  <div class="card kpi"><div class="l">Bis Release</div><div class="v">${dl>=0?dl:"–"} <span style="font-size:15px">Tage</span></div><div class="s">${wd(rel)} ${fmtD(rel)} · Inhaltsstopp ${(()=>{const m=(data.milestones||[]).find(m=>/inhaltsstopp/i.test(m.t));return m?fmtD(m.d)+" ("+daysTo(m.d)+" T)":"–"})()}</div></div>
-  <div class="card kpi"><div class="l">Release-Blocker offen</div><div class="v" style="color:${blkOpen.length?"var(--bad)":"var(--done)"}">${blkOpen.length}</div><div class="s">von ${blk.length} markierten</div></div>
-  <div class="card kpi"><div class="l">Überfällig</div><div class="v" style="color:${late.length?"var(--bad)":"var(--ink)"}">${late.length}</div><div class="s">Teilaufgaben mit Termin</div></div>`;
- $("#donuts").innerHTML=donut(must.pct,"Must","#2f6f68",must.n+" Teilaufgaben")+donut(should.pct,"Should","#8a6fb0",should.n+" Teilaufgaben")+donut(could.pct,"Could","#9a9384",could.n+" Teilaufgaben");
- $("#areaBars").innerHTML=data.areas.map(a=>{const g=aggSubs(a.tasks.flatMap(t=>t.subs));const op=!!(ui.bars||{})[a.id];
-  return `<div class="arearow grp" data-bars="${a.id}"><div class="an" title="${esc(a.t)}"><svg class="chev ${op?"rot":""}" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> ${esc(a.t)}</div>${bar(g)}<div class="pct">${g.pct.toFixed(0)}%</div></div>`+
-  (op?a.tasks.map(t=>{const h=aggSubs(t.subs);return `<div class="arearow subrow" data-goto="${a.id}" data-gotask="${t.id}"><div class="an" title="${esc(t.t)}">${esc(t.t)}</div>${bar(h,"thin")}<div class="pct">${h.pct.toFixed(0)}%</div></div>`}).join(""):"")}).join("");
- $("#burn").innerHTML=burnChart();
- renderIg(subs);
- // Meilensteine
- const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
- $("#ms").innerHTML=ms.map((m,i)=>{const dt=daysTo(m.d);const cls=(m.done||dt<0)?"past":i===nextI?"next":"";
-  return `<div class="msi ${cls}"><span class="dd">${wd(m.d)} ${fmtD(m.d)}</span><span class="tt view-only">${m.done?"✓ ":""}${esc(m.t)}</span>
-  <span class="cnt view-only">${m.done?"erledigt":dt===0?"heute":dt>0?"in "+dt+" T":"vor "+(-dt)+" T"}</span>
-  <span class="edit-only" style="grid-column:1/-1"><input class="ed" data-ms="${m.id}" data-f="t" value="${esc(m.t)}"> <input class="ed d" type="date" data-ms="${m.id}" data-f="d" value="${m.d}"> <label class="cnt"><input type="checkbox" data-ms="${m.id}" data-f="done" ${m.done?"checked":""}> erledigt</label> <button class="btn sm x" data-act="delMs" data-id="${m.id}">löschen</button></span></div>`}).join("")||`<div class="muted">keine</div>`;
- // Personen
- const ppl=(data.people||DEFAULT_PEOPLE);const rows=ppl.map(p=>{const ss=subs.filter(s=>(s.o||"")===p.k);const rem=ss.reduce((x,s)=>x+(+s.w||1)*(100-s.p)/100,0);return{p,ss,rem,open:ss.filter(s=>s.p<100).length}}).filter(r=>r.ss.length);
- const mx=Math.max(1,...rows.map(r=>r.rem));
- $("#people").innerHTML=rows.map(r=>`<div class="prow"><span>${whoBadge(r.p.k)} ${esc(r.p.n)}</span><div class="bar"><i style="width:${r.rem/mx*100}%;background:${r.p.c}"></i></div><span class="cnt">${r.open} offen</span></div>`).join("")+`<div class="note">Balken = verbleibender Aufwand (klein/mittel/groß gewichtet). Agenten-Zeilen zeigen, was die Claude-Projekte laut Plan erledigen.</div>`;
- // Fällig
- const soon=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs)if(s.due&&s.p<100&&daysTo(s.due)<=7)soon.push({a,t,s});
- soon.sort((x,y)=>x.s.due.localeCompare(y.s.due));
- $("#dueSoon").innerHTML=soon.map(({a,t,s})=>`<div><span class="due ${daysTo(s.due)<0?"late":""}">${wd(s.due)} ${fmtD(s.due)}</span> ${whoBadge(s.o)} ${esc(s.t)} <span class="muted">· ${esc(a.t)} / ${esc(t.t)}</span> <span class="pv">${s.p}%</span></div>`).join("")||`<div class="muted">nichts fällig</div>`;
- // Filter-Optionen
- const fa=$("#fArea"),cur=fa.value;fa.innerHTML=`<option value="">Alle Gewerke</option>`+data.areas.map(a=>`<option value="${a.id}">${esc(a.t)}</option>`).join("");fa.value=cur;
- const fw=$("#fWho"),cw=fw.selectedIndex>0?fw.value:null;fw.innerHTML=`<option value="__all">Alle Personen</option>`+ppl.map(p=>`<option value="${esc(p.k)}">${esc(p.n)}</option>`).join("");if(cw!==null)fw.value=cw;
- renderList();
- // Log
- $("#log").innerHTML=(data.log||[]).slice(0,80).map(e=>`<div><span class="when">${new Date(e.at).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span> · <b>${esc(e.by)}</b>: ${esc(e.m)}</div>`).join("");
- $("#metaNote").textContent=data.meta.note||"";
- const hs=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){const x=issues[s.iss];if(x&&x.state==="closed"&&!x.pr&&s.p<100)hs.push({a,t,s,x})}
- $("#hintCard").classList.toggle("hide",!hs.length&&!newVersion);
- $("#hints").innerHTML=(newVersion?`<div><b>Neue Tracker-Version ${esc(newVersion)}</b> im Repo (du nutzt ${TRACKER_VERSION}). ${PUBLIC_BUILD?"Seite neu laden (Strg+F5 bzw. am Handy neu öffnen)":"Datei <code>tools/tracker/index.html</code> neu laden"} – eure Daten bleiben.</div>`:"")+
-  hs.map(({a,t,s,x})=>`<div>Issue <b>#${esc(s.iss)}</b> ist geschlossen, „${esc(s.t)}“ steht auf ${s.p} %. <span class="muted">${esc(a.t)} / ${esc(t.t)}</span> <button class="btn sm" data-act="setP" data-id="${s.id}" data-v="100">auf 100 %</button></div>`).join("");
- $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
-}
-
-function renderIg(subs){
- const ig=data.meta.igCheck||{};const anyRated=subs.some(rated);$("#igCard").classList.toggle("hide",!anyRated&&!document.body.classList.contains("editing"));
- $("#igMeta").innerHTML=(ig.at?`Erstprüfung ${esc(fmtD(ig.at))} von ${esc(ig.by||"?")} gegen <b>${esc(ig.ref||"")}</b>. ${esc(ig.how||"")} `:"")+`Neu bewerten: <i>Bearbeiten</i> → Knöpfe „im Spiel / teilweise / nur Code / nur Konzept / fehlt“ je Teilaufgabe.`;
- const head=`<div class="igrow head"><div>Gewerk</div><div>Arbeitsstand</div><div>im Spiel testbar</div><div class="stk">Teilaufgaben nach Stand im Spiel</div></div>`;
- const rows=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs);const g=aggIg(ss);if(!g.cnt)return"";const w=aggSubs(ss.filter(rated));
-  const st=IG_ORDER.map(k=>g.n[k]?`<i style="width:${g.n[k]/g.cnt*100}%;background:${IG[k].c}" title="${esc(IG[k].l)}: ${g.n[k]}">${g.n[k]}</i>`:"").join("");
-  return `<div class="igrow" data-igarea="${a.id}" title="Klick: offene Punkte dieses Gewerks in der Liste zeigen"><div class="an">${esc(a.t)}</div>
-   <div class="igb"><div class="bar"><i style="width:${w.pct}%;background:var(--wip)"></i></div><span class="pct">${w.pct.toFixed(0)}%</span></div>
-   <div class="igb"><div class="bar"><i style="width:${g.pct}%;background:${IG.ok.c}"></i></div><span class="pct">${g.pct.toFixed(0)}%</span></div>
-   <div class="stk"><div class="stack">${st}</div></div></div>`}).join("");
- $("#igAreas").innerHTML=rows?head+rows:`<div class="muted">Noch keine Teilaufgabe bewertet.</div>`;
- $("#igLegend").innerHTML=IG_ORDER.map(k=>`<span><b style="background:${IG[k].c}"></b>${esc(IG[k].l)}</span>`).join("")+`<span class="muted">Arbeitsstand = Fortschritt % der bewerteten Teilaufgaben</span>`;
- const gaps=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs)if(rated(s)&&IG[s.ig].v===0&&s.p>=50)gaps.push({a,t,s});
- gaps.sort((x,y)=>y.s.p-x.s.p||(x.s.prio>y.s.prio?1:-1));
- $("#igGap").innerHTML=gaps.map(({a,t,s})=>`<div class="gap" data-goto="${a.id}" data-gotask="${t.id}" data-gosub="${s.id}"><span class="pv">${s.p}%</span>${igBadge(s)}<span class="badge p${s.prio}">${s.prio}</span><span class="gt">${esc(s.t)}</span><span class="muted">· ${esc(t.t)}</span></div>`).join("")||`<div class="muted">keine</div>`;
- const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");const by={};for(const s of mustOpen)by[s.ig]=(by[s.ig]||0)+1;
- $("#igTodo").innerHTML=`<div class="note" style="margin-bottom:6px">${mustOpen.length} Must-Teilaufgaben sind noch nicht voll im Spiel:</div>`+
-  ["teil","code","konzept","fehlt"].map(k=>`<div class="prow" style="cursor:pointer" data-igfilter="${k}"><span>${`<span class="ig ig-${k}">${esc(IG[k].s)}</span>`}</span><div class="bar"><i style="width:${mustOpen.length?(by[k]||0)/mustOpen.length*100:0}%;background:${IG[k].c}"></i></div><span class="cnt">${by[k]||0}</span></div>`).join("")+
-  `<div class="note" style="margin-top:8px">Klick auf eine Zeile filtert die Liste unten. „nur Code“ heißt: gebaut, aber im Spiel nicht erreichbar (Testwelt, Schalter aus, offener PR, Datei nicht eingebunden).</div>`;
-}
-
-function subRow(a,t,s){
- const st=subStatus(s),editing=ui.editSub===s.id;
- const dueCls=s.due&&s.p<100&&daysTo(s.due)<0?"late":"";
- const isx=issues[s.iss];const issLink=s.iss?`<a class="iss ${isx?(isx.state==="closed"?"iss-c":"iss-o"):""}" href="https://github.com/${esc(cfg.repo)}/issues/${encodeURIComponent(s.iss)}" target="_blank" rel="noopener" title="${isx?esc((isx.pr?"Pull Request ":"Issue ")+(isx.state==="closed"?(isx.pr?"abgeschlossen: ":"geschlossen: "):"offen: ")+isx.title):"auf GitHub"}">${isx&&isx.pr?"PR ":""}#${esc(s.iss)}${isx?(isx.state==="closed"?" ✓":" ●"):""}</a>`:"";
- return `<tr data-sub="${s.id}">
- <td class="c-t"><div class="sub-t">${st==="done"?'<span style="color:var(--done)">✓</span>':""}<span>${esc(s.t)}</span>${igBadge(s)}${s.blk?'<span class="badge blk" title="Release-Blocker">Blocker</span>':""}${issLink}${s.due?`<span class="due ${dueCls}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:""}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:""}${s.ign?`<div class="ign"><b>Im Spiel:</b> ${esc(s.ign)}</div>`:""}
-  ${s.upd?`<div class="note">geändert ${new Date(s.upd.at).toLocaleDateString("de-DE")} von ${esc(s.upd.by)}</div>`:""}
-  <div class="edit-only">${editing?subEditor(s):`<div class="row-actions"><div class="seg">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</div><div class="seg igseg" title="Im Spiel">${IG_ORDER.map(k=>`<button data-act="setIg" data-id="${s.id}" data-v="${k}" class="${s.ig===k?"on":""}" title="${esc(IG[k].l)}">${esc(IG[k].s)}</button>`).join("")}</div><button class="btn sm" data-act="editSub" data-id="${s.id}">Details</button></div>`}</div></td>
- <td class="c-pr"><span class="badge p${s.prio}" title="${PRIO[s.prio]}">${s.prio}</span> <span class="cnt" title="Aufwand">${WLAB[s.w]||s.w}</span></td>
- <td class="c-o">${whoBadge(s.o)}</td>
- <td class="c-p"><div class="pcell"><div class="bar mini"><i style="width:${s.p}%;background:${st==="done"?"var(--done)":"var(--wip)"}"></i></div><span class="pv">${s.p}%</span></div></td></tr>`}
-function subEditor(s){
- const ppl=data.people||DEFAULT_PEOPLE;
- return `<div class="sub-edit">
-  <label style="grid-column:1/-1">Titel<input class="ed t" data-id="${s.id}" data-f="t" value="${esc(s.t)}"></label>
-  <label>Fortschritt %<input class="ed i" type="number" min="0" max="100" step="5" data-id="${s.id}" data-f="p" value="${s.p}"></label>
-  <label>Person<select class="ed s" data-id="${s.id}" data-f="o">${ppl.map(p=>`<option value="${esc(p.k)}" ${p.k===(s.o||"")?"selected":""}>${esc(p.n)}</option>`).join("")}</select></label>
-  <label>Priorität<select class="ed s" data-id="${s.id}" data-f="prio">${Object.entries(PRIO).map(([k,v])=>`<option value="${k}" ${k===s.prio?"selected":""}>${v}</option>`).join("")}</select></label>
-  <label>Aufwand<select class="ed s" data-id="${s.id}" data-f="w">${[1,2,3].map(v=>`<option value="${v}" ${+s.w===v?"selected":""}>${WLAB[v]}</option>`).join("")}</select></label>
-  <label>Issue-Nr.<input class="ed i" data-id="${s.id}" data-f="iss" value="${esc(s.iss)}"></label>
-  <label>fällig<input class="ed d" type="date" data-id="${s.id}" data-f="due" value="${esc(s.due)}"></label>
-  <label>Release-Blocker<input type="checkbox" data-id="${s.id}" data-f="blk" ${s.blk?"checked":""}></label>
-  <label>Im Spiel<select class="ed s" data-id="${s.id}" data-f="ig"><option value="" ${rated(s)?"":"selected"}>nicht bewertet</option>${IG_ORDER.map(k=>`<option value="${k}" ${s.ig===k?"selected":""}>${esc(IG[k].l)}</option>`).join("")}</select></label>
-  <label style="grid-column:1/-1">Im Spiel – Nachweis/Grund<input class="ed n" data-id="${s.id}" data-f="ign" value="${esc(s.ign||"")}"></label>
-  <label style="grid-column:1/-1">Notiz<input class="ed n" data-id="${s.id}" data-f="note" value="${esc(s.note)}"></label>
-  <div class="row-actions" style="grid-column:1/-1"><button class="btn sm pri" data-act="closeEd">Fertig</button><button class="btn sm x" data-act="delSub" data-id="${s.id}">Teilaufgabe löschen</button></div></div>`}
-
-function renderList(){
- const fAct=filterActive();let shown=0,total=0;
- const html=data.areas.map(a=>{
-  const tasks=a.tasks.map(t=>{const subs=t.subs.filter(s=>{total++;return matches(s,t,a)});shown+=subs.length;
-   if(fAct&&!subs.length)return"";const g=aggSubs(t.subs);const open=fAct||ui.open[t.id];
-   return `<div class="task ${open?"open":""}" data-task="${t.id}" id="task-${t.id}"><div class="thead" data-toggle="${t.id}"><svg class="chev" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-    <span class="t">${esc(t.t)} <span class="cnt">${t.subs.filter(s=>s.p>=100).length}/${t.subs.length} fertig</span></span>${bar(g)}<span class="pct" style="width:40px">${g.pct.toFixed(0)}%</span></div>
-    <div class="tbody">${t.d?`<div class="note">${esc(t.d)}</div>`:""}
-    <div class="edit-only row-actions"><input class="ed t" style="flex:1" data-task-t="${t.id}" value="${esc(t.t)}"><button class="btn sm x" data-act="delTask" data-id="${t.id}">Bereich löschen</button></div>
-    <table>${subs.map(s=>subRow(a,t,s)).join("")}</table>
-    <div class="edit-only row-actions"><button class="btn sm" data-act="addSub" data-id="${t.id}">+ Teilaufgabe</button></div></div></div>`}).join("");
-  if(fAct&&!tasks)return"";const g=aggSubs(a.tasks.flatMap(t=>t.subs));const open=fAct||ui.open[a.id];
-  return `<div class="card area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}"><svg class="chev" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-   <span class="t">${esc(a.t)} <span class="cnt">${a.tasks.length} Bereiche · ${a.tasks.reduce((n,t)=>n+t.subs.filter(s=>s.p>=100).length,0)}/${a.tasks.reduce((n,t)=>n+t.subs.length,0)} fertig</span></span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pct" style="width:44px">${g.pct.toFixed(0)}%</span></div>
-   <div class="abody"><div class="edit-only row-actions" style="padding:8px 14px 0"><input class="ed t" style="flex:1" data-area-t="${a.id}" value="${esc(a.t)}"><select class="ed s" data-area-lane="${a.id}">${Object.entries(LANES).map(([k,v])=>`<option value="${k}" ${a.lane===k?"selected":""}>${v}</option>`).join("")}</select><button class="btn sm x" data-act="delArea" data-id="${a.id}">Gewerk löschen</button></div>
-   ${tasks}<div class="edit-only row-actions" style="padding:8px 14px"><button class="btn sm" data-act="addTask" data-id="${a.id}">+ Bereich</button></div></div></div>`}).join("");
- $("#list").innerHTML=html||`<div class="card muted">Keine Treffer.</div>`;
- $("#fCount").textContent=fAct?shown+" von "+total+" Teilaufgaben":total+" Teilaufgaben";
-}
-
-// ---------- Dialogs (prompt/confirm are blocked in sandboxed frames) ----------
+let toastT=null;function toast(m){const t=$("#toast");if(!t)return;t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2200)}
+const isTyping=()=>{const a=document.activeElement;return !!(a&&a.matches&&a.matches("input.ed,select.ed,textarea.ed,.filters input,.filters select"))&&!!a.closest("#view")};
+function renderSafe(){if(isTyping()){deferRender=true;return}render()}
 function ask(title,fields,okLabel){return new Promise(res=>{const d=$("#dAsk");$("#askT").textContent=title;$("#askOk").textContent=okLabel||"OK";
- $("#askBody").innerHTML=(fields||[]).map((f,i)=>f.text?`<p>${esc(f.text)}</p>`:`<label>${esc(f.label)}</label><input id="askF${i}" type="${f.type||"text"}" value="${esc(f.value||"")}" ${f.required?"required":""}>`).join("");
+ $("#askBody").innerHTML=(fields||[]).map((f,i)=>f.text?`<p>${esc(f.text)}</p>`:f.options?`<label for="askF${i}">${esc(f.label)}</label><select id="askF${i}">${f.options.map(o=>`<option value="${esc(o[0])}" ${o[0]===f.value?"selected":""}>${esc(o[1])}</option>`).join("")}</select>`:
+  `<label for="askF${i}">${esc(f.label)}</label><input id="askF${i}" type="${f.type||"text"}" value="${esc(f.value??"")}" ${f.required?"required":""} ${f.step?`step="${f.step}"`:""} ${f.im?`inputmode="${f.im}"`:""}>`).join("");
  const done=()=>{d.removeEventListener("close",done);if(d.returnValue!=="ok")return res(null);res((fields||[]).map((f,i)=>f.text?null:$("#askF"+i).value.trim()))};
  d.returnValue="";d.addEventListener("close",done);d.showModal();const first=$("#askF0");if(first)first.focus()})}
 const confirmBox=async(text,okLabel)=>!!(await ask("Bitte bestätigen",[{text}],okLabel||"Ja"));
 
-// ---------- Events ----------
+// ================= Shared pieces =================
+const TABS=[["start","Übersicht"],["mine","Meine Arbeit"],["tasks","Aufgaben"],["game","Spielstand"],["plan","Zeitplan"],["team","Team"],["github","GitHub live"],["room","Team-Raum"]];
+const chev=`<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+function whoBadge(k,big){const p=person(k);return `<span class="who ${big?"big":""}" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
+const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?", geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
+const stBadge=s=>{const k=stateOf(s);return k==="open"?"":`<span class="st st-${k}" title="${k==="blocked"&&s.bln?esc("Grund: "+s.bln):k==="started"?"Fortschritt eingetragen, gerade arbeitet niemand aktiv daran":""}">${STATES[k].l}${k==="doing"&&s.stAt?" seit "+esc(fmtD(s.stAt)):""}</span>`};
+const prioChip=s=>`<span class="chip p${s.prio}" title="${PRIO[s.prio]}">${s.prio}</span>`;
+function issLink(s){if(!s.iss)return"";const x=live.issues[s.iss];return `<a class="iss ${x?(x.state==="closed"?"iss-c":"iss-o"):""}" href="${ghUrl("/issues/"+encodeURIComponent(s.iss))}" target="_blank" rel="noopener" title="${x?esc((x.pr?"PR ":"Issue ")+(x.state==="closed"?"geschlossen: ":"offen: ")+x.title):"auf GitHub öffnen"}">${x&&x.pr?"PR ":""}#${esc(s.iss)}${x?(x.state==="closed"?" ✓":" ●"):""}</a>`}
+const dueChip=s=>s.due?`<span class="due ${s.p<100&&daysTo(s.due)<0?"late":""}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:"";
+function bar(a,cls){return `<div class="bar ${cls||""}"><i class="d" style="width:${a.done}%"></i><i class="w" style="width:${a.wip}%"></i></div>`}
+function pbar(s){return `<div class="pcell"><div class="bar"><i style="width:${s.p}%;background:${s.p>=100?"var(--ok)":"var(--wip)"}"></i></div><span class="pv">${s.p}%</span></div>`}
+const me=()=>cfg.user;
+// Buttons for the work state of one subtask, from the view of the current person.
+function subActs(s,opts){
+ if(VIEW_ONLY||document.body.classList.contains("view"))return"";
+ const b=(act,label,cls)=>`<button class="btn sm ${cls||""}" data-act="${act}" data-id="${s.id}">${label}</button>`;
+ const k=stateOf(s),mine=s.o===me();const main=[],more=[];
+ if(k==="done"){main.push(b("reopen","Wieder öffnen"))}
+ else{
+  if(mine&&isActive(s)){main.push(b("pause","Pausieren"));more.push(b("review","Zur Prüfung geben"))}
+  else if(k==="review"){main.push(b("done","Geprüft, fertig","pri"));more.push(b("unreview","Zurück in Arbeit"))}
+  else main.push(b("take",mine?"Starten":"Ich arbeite dran","pri"));
+  if(k!=="review")(opts&&opts.compact?more:main).push(b("done","Fertig"));
+  if(k==="blocked")more.push(b("unblock","Blockade gelöst"));else more.push(b("block","Blockiert …"));
+  more.push(b("plus","+25 % Fortschritt"));
+ }
+ (opts&&opts.compact?more:main).push(b("edit","Details"));
+ return `<div class="acts">${main.join("")}${more.length?`<details class="more"><summary class="btn sm" aria-label="Weitere Aktionen">mehr</summary><div class="menu">${more.join("")}</div></details>`:""}</div>`}
+// Compact line for overview, mine, board.
+function subCard(ctx,opts){const{a,t,s}=ctx;opts=opts||{};
+ if(opts.card)return `<div class="card" data-sub="${s.id}"><div class="li" style="grid-template-columns:auto minmax(0,1fr) auto">${whoBadge(s.o)}<span class="tt ttl" style="font-weight:700" data-goto-sub="${s.id}" title="in der Aufgabenliste zeigen">${esc(s.t)}</span><span class="pv">${s.p}%</span></div>
+  <div class="row" style="margin-top:4px">${prioChip(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}${isActive(s)&&s.stAt?`<span class="note">seit ${fmtD(s.stAt)}</span>`:""}</div>
+  <div class="ctx">${esc(t.t)}${s.st==="blocked"&&s.bln?` · <b class="bad-c">blockiert:</b> ${esc(s.bln)}`:""}</div>${subActs(s,{compact:true})}</div>`;
+ return `<div class="${opts.card?"card":""}" data-sub="${s.id}"><div class="row">${opts.noWho?"":whoBadge(s.o)}<span class="tt ttl" data-goto-sub="${s.id}" title="in der Aufgabenliste zeigen">${esc(s.t)}</span>${stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}<span class="pv">${s.p}%</span></div>
+ <div class="note">${esc(a.t)} / ${esc(t.t)}${s.st==="blocked"&&s.bln?` · <b class="bad-c">blockiert:</b> ${esc(s.bln)}`:""}</div>${opts.acts===false?"":subActs(s)}</div>`}
+const ctxOf=id=>{const f=findNode(data,id);return f&&f.kind==="sub"?{a:f.area,t:f.task,s:f.node}:null};
+
+function burnChart(){
+ const h=data.history||[];const rel=data.meta.release||"2026-12-28";const start=h.length?h[0].d:todayISO();
+ const W=560,H=200,L=34,R=10,T=10,B=26;
+ const t0=new Date(start+"T12:00:00").getTime(),t1=Math.max(new Date(rel+"T12:00:00").getTime(),t0+864e5*7);
+ const x=d=>L+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(W-L-R),y=v=>T+(100-v)/100*(H-T-B);
+ let g="";for(const v of[0,25,50,75,100])g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e7"/><text x="${L-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="#5b6a6b">${v}</text>`;
+ const tx=x(todayISO());g+=`<line x1="${tx}" x2="${tx}" y1="${T}" y2="${H-B}" stroke="#e0a526" stroke-dasharray="3 3"/><text x="${tx}" y="${H-8}" font-size="11" text-anchor="middle" fill="#a2700f">heute</text>`;
+ g+=`<text x="${W-R}" y="${H-8}" font-size="11" text-anchor="end" fill="#5b6a6b">Release ${fmtD(rel)}</text>`;
+ if(h.length){const st=h[0];g+=`<line x1="${x(st.d)}" y1="${y(st.must)}" x2="${x(rel)}" y2="${y(100)}" stroke="#2d5a4a" stroke-opacity=".35" stroke-dasharray="5 4"/>`}
+ const line=(k,col)=>{const pts=h.filter(e=>e[k]!=null);if(!pts.length)return"";return `<polyline fill="none" stroke="${col}" stroke-width="2.6" points="${pts.map(e=>x(e.d)+","+y(e[k])).join(" ")}"/>`+pts.map(e=>`<circle cx="${x(e.d)}" cy="${y(e[k])}" r="3" fill="${col}"><title>${fmtD(e.d)}: ${e[k]} %</title></circle>`).join("")};
+ g+=line("all","#9aa3a1")+line("must","#2d5a4a")+line("ig","#e0a526");
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf von Must-Fortschritt, Gesamt und im Spiel testbar">${g}</svg>
+ <div class="legend"><span><b style="background:#2d5a4a"></b>Must-Fortschritt</span><span><b style="background:#e0a526"></b>im Spiel testbar (Must)</span><span><b style="background:#9aa3a1"></b>Gesamt</span><span>gestrichelt: nötiges Tempo bis Release</span></div>`}
+
+// Hero: the way to the release as a climb over the sheep's back; waypoints are the milestones.
+function ridge(){
+ const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const rel=data.meta.release||"2026-12-28";
+ const start=(data.history&&data.history[0]&&data.history[0].d)||data.meta.created||todayISO();
+ const end=ms.length?[rel,ms[ms.length-1].d].sort().pop():rel;
+ const W=900,H=170,L=14,R=14,base=150;
+ const t0=new Date(start+"T12:00:00").getTime()-864e5,t1=new Date(end+"T12:00:00").getTime()+864e5;
+ const tr=new Date(rel+"T12:00:00").getTime();
+ const xOf=d=>L+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(W-L-R);
+ const xr=xOf(rel);
+ const yAt=x=>{const u=Math.min(1,Math.max(0,(x-L)/(xr-L)));if(x<=xr)return base-112*Math.pow(Math.sin(u*Math.PI/2),1.25)-6*Math.sin(u*Math.PI*5);const v=(x-xr)/(W-R-xr||1);return base-112+70*v*v};
+ let d="M"+L+","+base;for(let x=L;x<=W-R;x+=6)d+=" L"+x.toFixed(1)+","+yAt(x).toFixed(1);d+=" L"+(W-R)+","+base+" Z";
+ let g=`<path d="${d}" fill="#f3f6f4" opacity=".16"/>`;
+ let line="";for(let x=L;x<=W-R;x+=6)line+=(line?" L":"M")+x.toFixed(1)+","+yAt(x).toFixed(1);
+ g+=`<path d="${line}" fill="none" stroke="#f3f6f4" stroke-width="2.5" stroke-linecap="round"/>`;
+ const tx=Math.min(W-R,Math.max(L,xOf(todayISO())));
+ let done="";for(let x=L;x<=tx;x+=6)done+=(done?" L":"M")+x.toFixed(1)+","+yAt(x).toFixed(1);
+ g+=`<path d="${done} L${tx.toFixed(1)},${yAt(tx).toFixed(1)}" fill="none" stroke="#e0a526" stroke-width="5" stroke-linecap="round"/>`;
+ const upcoming=ms.filter(m=>!m.done&&daysTo(m.d)>=0);const labelIds=new Set(upcoming.slice(0,5).map(m=>m.id));
+ const sameDay={};for(const m of ms)(sameDay[m.d]=sameDay[m.d]||[]).push(m.t);
+ let lastLx=-999,row=0;
+ for(const m of ms){const x=xOf(m.d),y=yAt(x),past=m.done||daysTo(m.d)<0,isRel=m.d===rel&&/release/i.test(m.t);
+  g+=`<circle cx="${x}" cy="${y}" r="${isRel?7:5}" fill="${past?"#e0a526":"#2d5a4a"}" stroke="#f3f6f4" stroke-width="2"><title>${esc(m.t)}, ${wd(m.d)} ${fmtD(m.d)}${m.done?" (erledigt)":""}</title></circle>`;
+  if(labelIds.has(m.id)&&!isRel&&sameDay[m.d][0]===m.t){const lbl=sameDay[m.d].join(" + ");row=(x-lastLx<150)?(row+1)%3:0;lastLx=x;const ly=y-16-row*16;
+   const anc=x<140?"start":x>W-140?"end":"middle";g+=`<text x="${anc==="start"?x-6:anc==="end"?x+6:x}" y="${ly}" font-size="12.5" fill="#f3f6f4" text-anchor="${anc}">${esc(lbl.length>30?lbl.slice(0,29)+"…":lbl)}, ${fmtD(m.d)}</text>`}}
+ g+=`<g transform="translate(${xr},${yAt(xr)-8})"><line x1="0" y1="0" x2="0" y2="-30" stroke="#f3f6f4" stroke-width="2"/><path d="M0,-30 L22,-24 L0,-18 Z" fill="#e0a526"/></g><text x="${xr}" y="${base+16}" font-size="12.5" fill="#f3f6f4" text-anchor="middle">Release ${fmtD(rel)}</text>`;
+ g+=`<g transform="translate(${tx},${yAt(tx)})"><circle r="9" fill="#e0a526" stroke="#1d2a2c" stroke-width="2"/></g><text x="${tx}" y="${base+16}" font-size="12.5" fill="#f3f6f4" text-anchor="middle">heute</text>`;
+ return `<svg viewBox="0 0 ${W} ${H+10}" role="img" aria-label="Weg zum Release mit Meilensteinen">${g}</svg>`}
+
+// Everything that needs a person's attention, most urgent first.
+function attention(){
+ const out=[];const subs=[...eachSub(data)];
+ const add=(ic,col,title,detail,items)=>out.push({ic,col,title,detail,items:items||[]});
+ const blk=subs.filter(x=>x.s.blk&&x.s.p<100);if(blk.length)add("!","var(--alm)",`${blk.length} Release-Blocker offen`,"Ohne diese Punkte kein Release.",blk.slice(0,4));
+ const ci=(live.runs||[]).find(r=>r.status==="completed");if(ci&&ci.concl&&ci.concl!=="success")add("CI","var(--alm)",`CI auf main: ${ci.concl==="failure"?"fehlgeschlagen":ci.concl}`,`Lauf vom ${timeDE(ci.at)} (${ci.sha}). <a href="${esc(ci.url)}" target="_blank" rel="noopener">Lauf öffnen</a>`);
+ const late=subs.filter(x=>x.s.due&&x.s.p<100&&daysTo(x.s.due)<0).sort((a,b)=>a.s.due.localeCompare(b.s.due));if(late.length)add("⏰","var(--alm)",`${late.length} überfällig`,"Termin verschieben oder abschließen.",late.slice(0,4));
+ const bl=subs.filter(x=>x.s.st==="blocked"&&x.s.p<100);if(bl.length)add("■","var(--alm)",`${bl.length} blockiert`,"Wer kann die Blockade lösen?",bl.slice(0,4));
+ const nj=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&i.labels.includes("needs:joshua"));if(nj.length)add("J","#b5762a",`${nj.length} Issues warten auf Joshua`,nj.slice(0,4).map(i=>`<a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)}`).join("<br>"));
+ const bugs=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&(i.labels.includes("P0")||i.labels.includes("P1")));if(bugs.length)add("P","var(--alm)",`${bugs.length} offene P0/P1`,bugs.slice(0,4).map(i=>`<a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)}`).join("<br>"));
+ const rv=subs.filter(x=>stateOf(x.s)==="review");if(rv.length)add("✓","var(--enzian)",`${rv.length} warten auf Prüfung`,"Jemand anderes schaut drüber und meldet fertig.",rv.slice(0,4));
+ const stale=subs.filter(x=>isActive(x.s)&&x.s.stAt&&daysTo(x.s.stAt)<=-5);if(stale.length)add("…","#a2700f",`${stale.length} seit über 5 Tagen „in Arbeit“`,"Noch aktiv? Sonst pausieren oder Hilfe holen.",stale.slice(0,4));
+ const art=latestBuild();const ig=data.meta.igCheck||{};if(art&&ig.sha&&art.sha&&art.sha!==ig.sha)add("▶","var(--wolle)","Neuer Build seit der letzten Ingame-Prüfung",`Build ${esc(art.sha)} vom ${timeDE(art.at)} (Prüfung: ${esc(ig.sha)}). Spielen und im Reiter <a href="#game">Spielstand</a> aktualisieren.`);
+ const closed=subs.filter(x=>{const i=live.issues[x.s.iss];return i&&i.state==="closed"&&!i.pr&&x.s.p<100});if(closed.length)add("#","#6f7d7a",`${closed.length} Issues geschlossen, Aufgabe nicht auf 100 %`,"Prüfen und abschließen, falls erledigt.",closed.slice(0,4));
+ const free=subs.filter(x=>x.s.prio==="M"&&!x.s.o&&x.s.p<100&&x.s.due&&daysTo(x.s.due)<=7);if(free.length)add("?","#6f7d7a",`${free.length} fällige Must-Aufgaben ohne Person`,"Jemand muss sie übernehmen.",free.slice(0,4));
+ if(newVersion)add("↻","var(--enzian)",`Neue Tracker-Version ${esc(newVersion)}`,PUBLIC_BUILD?"Seite neu laden (Strg+F5, am Handy neu öffnen). Eure Daten bleiben.":"Datei tools/tracker/index.html neu laden. Eure Daten bleiben.");
+ return out}
+function latestBuild(){const a=(live.artifacts||[]).filter(x=>/windows/i.test(x.name)&&x.branch==="main").sort((p,q)=>q.at.localeCompare(p.at));return a[0]||null}
+
+// ================= Tab: Übersicht =================
+function tabStart(){
+ const subs=allSubs(data),must=aggSubs(subs.filter(s=>s.prio==="M")),all=aggSubs(subs),igM=aggIg(subs.filter(s=>s.prio==="M"));
+ const rel=data.meta.release||"2026-12-28",dl=daysTo(rel);
+ const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const next=ms.find(m=>!m.done&&daysTo(m.d)>=0);
+ const stop=ms.find(m=>/inhaltsstopp/i.test(m.t));
+ const h=data.history;let pace="";if(h.length>1){const f=h[0],l=h[h.length-1],dd=Math.max(1,daysTo(l.d)-daysTo(f.d));pace=`Tempo ${((l.must-f.must)/dd).toFixed(1)} %/Tag, nötig ${dl>0?((100-l.must)/dl).toFixed(1):"–"} %/Tag`}else pace=dl>0?`nötig: ${((100-must.pct)/dl).toFixed(1)} %/Tag bis Release`:"";
+ const blkOpen=subs.filter(s=>s.blk&&s.p<100).length,late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0).length,act=subs.filter(isActive).length;
+ const nj=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&i.labels.includes("needs:joshua")).length;
+ const att=attention();
+ const humans=people().filter(p=>p.k);
+ const nowHtml=humans.map(p=>{const mine=[...eachSub(data)].filter(x=>x.s.o===p.k&&isActive(x.s));
+  if(!HUMANS(p.k)&&!mine.length)return"";
+  return `<div class="now">${whoBadge(p.k,true)}<div><div class="row"><b>${esc(p.n)}</b>${p.away?`<span class="chip" style="background:#fbe6e3;color:#7a2a20">${esc(p.away)}</span>`:""}${p.focusAt?`<span class="note">${esc(ago(p.focusAt))}</span>`:""}</div>
+   ${p.focus?`<div class="small">${esc(p.focus)}</div>`:""}
+   ${mine.length?mine.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="tt">${esc(x.s.t)}</span><span class="pv">${x.s.p}%</span><span class="note">${x.s.stAt?"seit "+fmtD(x.s.stAt):""}</span></div>`).join(""):`<div class="note">${HUMANS(p.k)?"arbeitet gerade an nichts Eingetragenem":""}</div>`}</div></div>`}).join("");
+ const seen=prevSeen||"";const nNew=(data.log||[]).filter(e=>seen&&e.at>seen&&e.by!==personName(me())).length;
+ const feed=[...(data.log||[]).slice(0,14).map(e=>({at:e.at,h:`<b>${esc(e.by)}</b> ${esc(e.m)}`,mine:e.by===personName(me())})),...(live.merged||[]).slice(0,8).map(p=>({at:p.at,h:`PR <a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener">#${p.n}</a> gemergt: ${esc(p.title)}`}))].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,14);
+ const st=statusSection(live.status);
+ const areas=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs),g=aggSubs(ss),gi=aggIg(ss);
+  return `<div class="arow rowlink" data-goto-area="${a.id}"><span class="tt" style="font-weight:400">${esc(a.t)}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span>${gi.cnt?`<div class="bar"><i style="width:${gi.pct}%;background:var(--ok)"></i></div><span class="pv">${gi.pct.toFixed(0)}%</span>`:`<span class="note">–</span><span></span>`}</div>`}).join("");
+ return `
+ <section class="hero"><div><div class="big">${dl>=0?dl:"–"}<small>Tage bis Release</small></div>
+  <div class="lead">${wd(rel)} ${fmtDY(rel)}${next?`<br>Nächster Halt: <b>${esc(next.t)}</b>, ${wd(next.d)} ${fmtD(next.d)} (${daysTo(next.d)===0?"heute":"in "+daysTo(next.d)+" T"})`:""}${stop&&daysTo(stop.d)>=0?`<br>Inhaltsstopp in ${daysTo(stop.d)} Tagen`:""}</div></div>${ridge()}</section>
+ <section class="kpis">
+  <div class="kpi" data-go="tasks" data-f='{"prio":"M"}'><div class="l">Must-Fortschritt</div><div class="v" style="color:var(--loden)">${must.pct.toFixed(0)} %</div><div class="s">${pace}</div></div>
+  <div class="kpi" data-go="game"><div class="l">Im Spiel testbar</div><div class="v" style="color:#a2700f">${igM.pct.toFixed(0)} %</div><div class="s">${igM.n.ok} testbar, ${igM.n.teil} teilweise, ${igM.cnt-igM.n.ok-igM.n.teil} noch nicht (Must)</div></div>
+  <div class="kpi" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'><div class="l">Release-Blocker offen</div><div class="v ${blkOpen?"bad-c":"ok-c"}">${blkOpen}</div><div class="s">von ${subs.filter(s=>s.blk).length} markierten</div></div>
+  <div class="kpi" data-go="tasks" data-f='{"stat":"late"}'><div class="l">Überfällig</div><div class="v ${late?"bad-c":""}">${late}</div><div class="s">Teilaufgaben mit Termin</div></div>
+  <div class="kpi" data-go="team"><div class="l">Gerade in Arbeit</div><div class="v">${act}</div><div class="s">${all.n} Teilaufgaben, ${subs.filter(s=>s.p>=100).length} fertig</div></div>
+  <div class="kpi" data-go="github"><div class="l">Wartet auf Joshua</div><div class="v ${nj?"warn-c":""}">${live.at?nj:"–"}</div><div class="s">${live.at?"Issues mit needs:joshua":"GitHub noch nicht geladen"}</div></div>
+ </section>
+ <section class="grid g21">
+  <div class="panel"><div class="ph"><h2>Braucht Aufmerksamkeit</h2><span class="note">${att.length?att.length+" Punkte":""}</span></div>
+   ${att.map(x=>`<div class="att"><span class="ic" style="background:${x.col}">${x.ic}</span><div style="min-width:0"><b>${x.title}</b><div class="small muted">${x.detail}</div>${x.items.map(it=>`<div class="li rowlink" data-goto-sub="${it.s.id}">${whoBadge(it.s.o)}<span class="tt">${esc(it.s.t)}</span>${dueChip(it.s)}</div>`).join("")}</div></div>`).join("")||`<div class="empty">Nichts Dringendes. Gut so.</div>`}
+  </div>
+  <div class="panel"><div class="ph"><h2>Woran gerade gearbeitet wird</h2><span class="sp"></span><a href="#mine" class="small">Eigenen Stand eintragen</a></div>${nowHtml}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Fortschritt je Gewerk</h2><span class="note">links Arbeitsstand, rechts im Spiel testbar</span></div>${areas}
+   <div class="legend"><span><b style="background:var(--ok)"></b>fertig bzw. im Spiel</span><span><b style="background:var(--wip)"></b>in Arbeit (anteilig)</span></div></div>
+  <div class="panel"><h2>Verlauf</h2>${burnChart()}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Stand laut Repo</h2><span class="note">aus docs/STATUS.md</span><span class="sp"></span>${st?`<button class="btn sm" data-act="fold">ganz zeigen</button>`:""}</div>
+   ${st?`<div class="md fold" id="stFold"><ul>${st}</ul></div>`:`<div class="empty">${useRemote()?(live.err&&live.err.status?"Nicht lesbar: "+esc(live.err.status):"wird geladen …"):"Mit Token sichtbar."}</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Zuletzt passiert</h2>${nNew?`<span class="chip" style="background:var(--wolle);color:var(--ink)">${nNew} neu seit deinem letzten Besuch</span>`:""}</div><div class="rows">${feed.map(f=>`<div class="small">${seen&&f.at>seen&&!f.mine?'<b style="color:#a2700f">● </b>':""}<span class="note">${esc(ago(f.at))}</span> ${f.h}</div>`).join("")||`<div class="empty">Noch nichts.</div>`}</div></div>
+ </section>`}
+
+// ================= Tab: Meine Arbeit =================
+function tabMine(){
+ const p=person(me());const subs=[...eachSub(data)];
+ const active=subs.filter(x=>x.s.o===me()&&isActive(x.s));
+ const review=subs.filter(x=>stateOf(x.s)==="review"&&x.s.o!==me());
+ const myRev=subs.filter(x=>stateOf(x.s)==="review"&&x.s.o===me());
+ const sortKey=x=>[x.s.blk?0:1,x.s.due||"9999",{M:0,S:1,C:2}[x.s.prio]??3,100-x.s.p];
+ const cmpK=(a,b)=>{const p=sortKey(a),q=sortKey(b);for(let i=0;i<p.length;i++){if(p[i]<q[i])return -1;if(p[i]>q[i])return 1}return 0};
+ const mineOpen=subs.filter(x=>x.s.o===me()&&!isActive(x.s)&&x.s.p<100&&stateOf(x.s)!=="review").sort(cmpK);
+ const src=ui.takeFrom||"";const free=subs.filter(x=>(x.s.o||"")===src&&x.s.p<100&&!isActive(x.s)&&x.s.prio==="M").sort(cmpK);
+ const srcCnt=k=>subs.filter(x=>(x.s.o||"")===k&&x.s.p<100&&!isActive(x.s)&&x.s.prio==="M").length;
+ const done7=subs.filter(x=>x.s.o===me()&&x.s.p>=100&&x.s.doneAt&&daysTo(x.s.doneAt)>=-7);
+ const list=(arr,empty,lim)=>arr.length?`<div class="rows">${arr.slice(0,lim||50).map(x=>`<div>${subCard(x,{noWho:true})}</div>`).join("")}</div>${arr.length>(lim||50)?`<div class="note">und ${arr.length-(lim||50)} weitere</div>`:""}`:`<div class="empty">${empty}</div>`;
+ return `
+ <section class="grid g21">
+  <div class="panel"><div class="ph">${whoBadge(p.k,true)}<h2 style="font-size:24px">${esc(p.n)}</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editMe">Status und Verfügbarkeit ändern</button></div>
+   <div class="focus">${p.focus?`<b>Mein Status:</b> ${esc(p.focus)} <span class="note">${p.focusAt?esc(ago(p.focusAt)):""}</span>`:`<span class="muted">Noch kein Status. Schreib kurz, woran du bist oder wann du wieder Zeit hast.</span>`}
+   ${p.hours||p.away||p.role?`<div class="note" style="margin-top:4px">${p.role?esc(p.role)+". ":""}${p.hours?esc(p.hours)+" Std./Woche. ":""}${p.away?"Abwesend: "+esc(p.away):""}</div>`:""}</div>
+   <h3>Woran ich gerade arbeite</h3>${list(active,"Nichts gestartet. Nimm dir etwas aus deinen Aufgaben oder aus „Zum Übernehmen“ und klick „Starten“ bzw. „Ich arbeite dran“.")}
+   ${myRev.length?`<h3>Von mir zur Prüfung gegeben</h3>${list(myRev,"")}`:""}
+   <h3>Meine offenen Aufgaben <span class="note">(${mineOpen.length})</span></h3>${list(mineOpen,"Keine offenen Aufgaben auf dich eingetragen.",25)}
+  </div>
+  <div class="grid" style="gap:16px;align-content:start">
+   <div class="panel"><div class="ph"><h2>Andere bitten um Prüfung</h2></div>${review.length?`<div class="rows">${review.map(x=>`<div>${subCard(x)}</div>`).join("")}</div>`:`<div class="empty">Nichts zu prüfen.</div>`}</div>
+   <div class="panel"><div class="ph"><h2>Zum Übernehmen</h2><span class="sp"></span><button class="btn sm" data-go="tasks" data-f='${JSON.stringify({who:src,prio:"M",stat:"notdone"})}'>alle ${free.length} zeigen</button></div>
+    <div class="seg" role="group" aria-label="Quelle" style="margin-bottom:6px">${[["","ohne Person"],["A","Game-Agent"],["B","Studio-Agent"]].map(([k,l])=>`<button data-act="takeFrom" data-v="${k}" class="${src===k?"on":""}">${l} (${srcCnt(k)})</button>`).join("")}</div>
+    <div class="note" style="margin-bottom:4px">Must-Aufgaben, Blocker und frühe Termine zuerst. Agenten-Aufgaben übernimmt ihr, wenn ihr sie selbst (mit Claude) umsetzt.</div>${list(free,"Nichts offen in dieser Gruppe.",8)}</div>
+   <div class="panel"><h2>Meine letzten 7 Tage</h2>${done7.length?`<div class="rows">${done7.map(x=>`<div class="small"><span class="ok-c">✓</span> ${esc(x.s.t)} <span class="note">${fmtD(x.s.doneAt)}</span></div>`).join("")}</div>`:`<div class="empty">Noch nichts als fertig gemeldet.</div>`}</div>
+  </div>
+ </section>`}
+
+// ================= Tab: Aufgaben =================
+const F=()=>ui.f||(ui.f={});
+function matches(s,t,a){
+ const f=F(),q=(f.q||"").trim().toLowerCase();
+ if(f.area&&a.id!==f.area)return false;if(f.who!=null&&f.who!=="__all"&&(s.o||"")!==f.who)return false;
+ if(f.prio&&s.prio!==f.prio)return false;if(f.blk&&!s.blk)return false;
+ const st=stateOf(s);
+ if(f.stat){if(f.stat==="notdone"?st==="done":f.stat==="late"?!(s.due&&s.p<100&&daysTo(s.due)<0):st!==f.stat)return false}
+ if(f.ig){if(f.ig==="none"?rated(s):f.ig==="notok"?(!rated(s)||s.ig==="ok"):s.ig!==f.ig)return false}
+ if(q){const hay=(s.t+" "+s.note+" "+(s.ign||"")+" "+(s.bln||"")+" "+t.t+" "+a.t+" #"+s.iss).toLowerCase();if(!hay.includes(q))return false}
+ return true}
+const filterActive=()=>{const f=F();return !!((f.q||"").trim()||f.area||(f.who!=null&&f.who!=="__all")||f.prio||f.stat||f.ig||f.blk)};
+function filterBar(){const f=F();const ppl=people();
+ return `<div class="filters">
+  <input type="search" class="flt" data-k="q" value="${esc(f.q||"")}" placeholder="Suchen: Titel, Notiz, #Issue" aria-label="Suchen">
+  <select class="flt" data-k="area" aria-label="Gewerk"><option value="">Alle Gewerke</option>${data.areas.map(a=>`<option value="${a.id}" ${f.area===a.id?"selected":""}>${esc(a.t)}</option>`).join("")}</select>
+  <select class="flt" data-k="who" aria-label="Person"><option value="__all">Alle Personen</option>${ppl.map(p=>`<option value="${esc(p.k)}" ${f.who===p.k?"selected":""}>${esc(p.n)}</option>`).join("")}</select>
+  <select class="flt" data-k="prio" aria-label="Priorität"><option value="">Alle Prioritäten</option>${Object.entries(PRIO).map(([k,v])=>`<option value="${k}" ${f.prio===k?"selected":""}>${v}</option>`).join("")}</select>
+  <select class="flt" data-k="stat" aria-label="Stand"><option value="">Alle Stände</option>${[["notdone","nicht fertig"],["open","offen (0 %)"],["started","begonnen"],["doing","in Arbeit"],["review","zur Prüfung"],["blocked","blockiert"],["done","fertig"],["late","überfällig"]].map(([k,v])=>`<option value="${k}" ${f.stat===k?"selected":""}>${v}</option>`).join("")}</select>
+  <select class="flt" data-k="ig" aria-label="Im Spiel"><option value="">Im Spiel: alle</option>${IG_ORDER.map(k=>`<option value="${k}" ${f.ig===k?"selected":""}>${IG[k].l}</option>`).join("")}<option value="notok" ${f.ig==="notok"?"selected":""}>noch nicht (voll) im Spiel</option><option value="none" ${f.ig==="none"?"selected":""}>nicht bewertet</option></select>
+  <label class="small"><input type="checkbox" class="flt" data-k="blk" ${f.blk?"checked":""}> nur Blocker</label>
+  <button class="btn sm" data-act="fMine">nur meine</button><button class="btn sm" data-act="fReset">Filter zurücksetzen</button>
+  <span class="seg" role="group" aria-label="Ansicht"><button data-act="view" data-v="list" class="${ui.taskView!=="board"?"on":""}">Liste</button><button data-act="view" data-v="board" class="${ui.taskView==="board"?"on":""}">Board</button></span>
+  <span class="note" id="fCount"></span></div>`}
+function subRow(a,t,s){
+ const editing=ui.editSub===s.id;
+ return `<div class="sub" data-sub="${s.id}"><div><div class="title">${s.p>=100?'<span class="ok-c">✓</span>':""}<span class="tt" style="font-weight:${s.p>=100?400:700}">${esc(s.t)}</span>${stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}</div>
+  ${s.note?`<div class="note">${esc(s.note)}</div>`:""}${s.st==="blocked"&&s.bln?`<div class="note"><b class="bad-c">Blockiert:</b> ${esc(s.bln)}</div>`:""}${s.ign?`<div class="ign"><b>Im Spiel:</b> ${esc(s.ign)}</div>`:""}
+  ${s.upd?`<div class="note">geändert ${esc(fmtD(s.upd.at))} von ${esc(s.upd.by)}</div>`:""}
+  <div class="edit-only acts"><span class="seg" title="Fortschritt">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</span><span class="seg igseg" title="Im Spiel">${IG_ORDER.map(k=>`<button data-act="setIg" data-id="${s.id}" data-v="${k}" class="${s.ig===k?"on":""}" title="${esc(IG[k].l)}">${esc(IG[k].s)}</button>`).join("")}</span><button class="btn sm x" data-act="delSub" data-id="${s.id}">löschen</button></div>
+  ${VIEW_ONLY?"":subActs(s)}</div>
+  <div class="meta">${prioChip(s)}<span class="note">${WLAB[s.w]||""}</span>${whoBadge(s.o)}</div>${pbar(s)}</div>`}
+function tabTasks(){
+ const fAct=filterActive();let shown=0,total=0;const matched=[];
+ for(const x of eachSub(data)){total++;if(matches(x.s,x.t,x.a)){shown++;matched.push(x)}}
+ let body;
+ if(ui.taskView==="board"){
+  const cols=["open","started","doing","review","blocked","done"];
+  body=`<div class="board">${cols.map(c=>{const items=matched.filter(x=>stateOf(x.s)===c);const lim=["done","open","started"].includes(c)?30:200;
+   return `<div class="col"><h3><span class="st st-${c}">${STATES[c].l}</span><span class="note">${items.length}</span></h3>${items.slice(0,lim).map(x=>subCard(x,{card:true})).join("")}${items.length>lim?`<div class="note">und ${items.length-lim} weitere – Filter nutzen</div>`:""}</div>`}).join("")}</div>`;
+ }else{
+  body=data.areas.map(a=>{
+   const tasks=a.tasks.map(t=>{const subs=t.subs.filter(s=>matches(s,t,a));if(fAct&&!subs.length)return"";const g=aggSubs(t.subs);const open=fAct||ui.open[t.id];
+    return `<div class="task ${open?"open":""}" id="task-${t.id}"><div class="thead" data-toggle="${t.id}">${chev}<span class="t">${esc(t.t)} <span class="note">${t.subs.filter(s=>s.p>=100).length}/${t.subs.length} fertig</span></span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span></div>
+    <div class="tbody">${t.d?`<div class="note">${esc(t.d)}</div>`:""}<div class="edit-only acts"><input class="ed w" data-task-t="${t.id}" value="${esc(t.t)}" aria-label="Bereich umbenennen"><select class="ed" data-bulk="${t.id}" aria-label="Alle offenen Teilaufgaben zuweisen"><option value="__">Alle offenen zuweisen an …</option>${people().map(p=>`<option value="${esc(p.k)}">${esc(p.n)}</option>`).join("")}</select><button class="btn sm x" data-act="delTask" data-id="${t.id}">Bereich löschen</button></div>
+    ${subs.map(s=>subRow(a,t,s)).join("")}<div class="edit-only acts"><button class="btn sm" data-act="addSub" data-id="${t.id}">+ Teilaufgabe</button></div></div></div>`}).join("");
+   if(fAct&&!tasks)return"";const g=aggSubs(a.tasks.flatMap(t=>t.subs));const open=fAct||ui.open[a.id];
+   return `<div class="area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}">${chev}<span class="t">${esc(a.t)} <span class="note" style="font-family:var(--body)">${a.tasks.length} Bereiche</span></span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span></div>
+    <div class="abody"><div class="edit-only acts" style="padding:8px 16px 0"><input class="ed w" style="flex:1" data-area-t="${a.id}" value="${esc(a.t)}" aria-label="Gewerk umbenennen"><select class="ed" data-area-lane="${a.id}">${Object.entries(LANES).map(([k,v])=>`<option value="${k}" ${a.lane===k?"selected":""}>${v}</option>`).join("")}</select><button class="btn sm x" data-act="delArea" data-id="${a.id}">Gewerk löschen</button></div>
+    ${tasks}<div class="edit-only acts" style="padding:8px 16px"><button class="btn sm" data-act="addTask" data-id="${a.id}">+ Bereich</button></div></div></div>`}).join("")||`<div class="panel empty">Keine Treffer. Filter zurücksetzen?</div>`;
+  body=`<div class="acts" style="margin:-4px 0 10px"><button class="btn sm" data-act="openAll">alle auf</button><button class="btn sm" data-act="closeAll">alle zu</button><span class="note edit-only">Bearbeiten ist an: Struktur ändern, Prozent und „Im Spiel“ per Knopf setzen.</span></div>`+body+`<div class="edit-only acts"><button class="btn" data-act="addArea">+ Gewerk</button></div>`;
+ }
+ setTimeout(()=>{const c=$("#fCount");if(c)c.textContent=fAct?shown+" von "+total+" Teilaufgaben":total+" Teilaufgaben"},0);
+ return filterBar()+body}
+
+// ================= Tab: Spielstand =================
+function tabGame(){
+ const subs=allSubs(data);const ig=data.meta.igCheck||{};const art=latestBuild();
+ const head=`<div class="row note" style="display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px"><span>Gewerk</span><span>Arbeitsstand</span><span>im Spiel testbar</span><span>Teilaufgaben nach Stand im Spiel</span></div>`;
+ const rows=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs);const g=aggIg(ss);if(!g.cnt)return"";const w=aggSubs(ss.filter(rated));
+  return `<div class="rowlink" data-igarea="${a.id}" style="display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;padding:6px 0" title="Klick: was davon noch nicht im Spiel ist"><span class="tt" style="font-weight:400">${esc(a.t)}</span>
+  <div class="pcell"><div class="bar"><i style="width:${w.pct}%;background:var(--wip)"></i></div><span class="pv">${w.pct.toFixed(0)}%</span></div>
+  <div class="pcell"><div class="bar"><i style="width:${g.pct}%;background:var(--ok)"></i></div><span class="pv">${g.pct.toFixed(0)}%</span></div>
+  <div class="stack">${IG_ORDER.map(k=>g.n[k]?`<i style="width:${g.n[k]/g.cnt*100}%;background:${IG[k].c}" title="${esc(IG[k].l)}: ${g.n[k]}">${g.n[k]}</i>`:"").join("")}</div></div>`}).join("");
+ const gaps=[...eachSub(data)].filter(x=>rated(x.s)&&IG[x.s.ig].v===0&&x.s.p>=50).sort((p,q)=>q.s.p-p.s.p);
+ const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");const by={};for(const s of mustOpen)by[s.ig]=(by[s.ig]||0)+1;
+ const builds=(data.builds||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+ const arts=(live.artifacts||[]).filter(a=>a.branch==="main"&&/windows|linux/i.test(a.name)).slice(0,4);
+ return `
+ <section class="panel"><div class="ph"><h2>Konzept gegen Spiel</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="igDone">Ingame-Prüfung neu eintragen</button></div>
+  <div class="note" style="margin-bottom:10px">Fortschritt % ist der Arbeitsstand. „Im Spiel“ sagt, was man in der exe testen kann. ${ig.at?`Letzte Prüfung: <b>${esc(fmtDY(ig.at))}</b> von ${esc(ig.by||"?")} gegen ${esc(ig.ref||ig.sha||"")}. ${esc(ig.how||"")}`:"Noch nicht geprüft."}
+  ${art&&ig.sha&&art.sha!==ig.sha?`<br><b class="warn-c">Seitdem gibt es einen neuen Build (${esc(art.sha)}, ${esc(timeDE(art.at))}).</b>`:""}</div>
+  ${rows?head+rows:`<div class="empty">Noch keine Teilaufgabe bewertet.</div>`}
+  <div class="legend">${IG_ORDER.map(k=>`<span><b style="background:${IG[k].c}"></b>${esc(IG[k].l)}</span>`).join("")}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Größte Abweichungen</h2><div class="note">Arbeitsstand ab 50 %, im Spiel aber nicht testbar.</div>
+   <div class="rows" style="max-height:420px;overflow:auto">${gaps.map(x=>`<div class="row small rowlink" data-goto-sub="${x.s.id}"><span class="pv">${x.s.p}%</span>${igBadge(x.s)}${prioChip(x.s)}<span class="tt" style="font-weight:400">${esc(x.s.t)}</span><span class="note">${esc(x.t.t)}</span></div>`).join("")||`<div class="empty">keine</div>`}</div></div>
+  <div class="panel"><h2>Bis zum fertigen Spiel fehlt im Spiel noch</h2><div class="note" style="margin-bottom:6px">${mustOpen.length} Must-Teilaufgaben sind noch nicht voll im Spiel.</div>
+   ${["teil","code","konzept","fehlt"].map(k=>`<div class="load rowlink" data-igfilter="${k}"><span><span class="ig ig-${k}">${esc(IG[k].s)}</span></span><div class="bar"><i style="width:${mustOpen.length?(by[k]||0)/mustOpen.length*100:0}%;background:${IG[k].c}"></i></div><span class="pv">${by[k]||0}</span></div>`).join("")}
+   <div class="note" style="margin-top:8px">„nur Code“: gebaut, aber im Spiel nicht erreichbar (Testwelt, Schalter aus, offener PR, Datei nicht eingebunden). Klick filtert die Aufgabenliste.</div></div>
+ </section>
+ <section class="grid g21" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Playtests</h2><span class="note">wer hat wann welchen Build gespielt</span><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addBuild">Playtest eintragen</button></div>
+   ${builds.length?`<table class="t"><thead><tr><th>Datum</th><th>Build</th><th>Wer</th><th>Eindruck</th><th>Erkenntnisse</th><th></th></tr></thead><tbody>${builds.map(b=>`<tr><td>${esc(fmtDY(b.d))}</td><td>${esc(b.ref||"")}</td><td>${esc(b.who||"")}</td><td>${b.r==="gut"?'<span class="ok-c">gut</span>':b.r==="schlecht"?'<span class="bad-c">schlecht</span>':esc(b.r||"")}</td><td>${esc(b.notes||"")}</td><td class="ro-hide"><button class="btn sm ghost" data-act="delItem" data-id="${b.id}" aria-label="löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch kein Playtest eingetragen. Nach jedem Spieleabend kurz festhalten: Build, wer, was auffiel.</div>`}</div>
+  <div class="panel"><h2>Neueste Builds aus main</h2>${arts.length?`<div class="rows">${arts.map(a=>`<div class="small"><b>${esc(a.name)}</b> ${esc(a.sha||"")}<br><span class="note">${esc(timeDE(a.at))}, ${(a.size/1048576).toFixed(0)} MB</span> <a href="${ghUrl("/actions/runs/"+a.run)}" target="_blank" rel="noopener">Download auf GitHub</a></div>`).join("")}</div>`:`<div class="empty">${useRemote()?(live.err&&live.err.artifacts?"Nicht lesbar: "+esc(live.err.artifacts):"wird geladen …"):"Mit Token sichtbar."}</div>`}
+   <div class="note" style="margin-top:6px">Download braucht GitHub-Login. Artefakte laufen nach einigen Tagen ab.</div></div>
+ </section>`}
+
+// ================= Tab: Zeitplan =================
+function tabPlan(){
+ const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
+ const mon=new Date();mon.setHours(12,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ const weeks=[0,1,2,3].map(i=>{const s=new Date(mon.getTime()+i*7*864e5),e=new Date(s.getTime()+6*864e5);return{s:isoOf(s),e:isoOf(e)}});
+ const subs=[...eachSub(data)];
+ const weekHtml=weeks.map((w,i)=>{const items=subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due>=w.s&&x.s.due<=w.e).sort((a,b)=>a.s.due.localeCompare(b.s.due));
+  const mm=ms.filter(m=>m.d>=w.s&&m.d<=w.e);const lateItems=i===0?subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due<w.s):[];
+  return `<div class="week"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
+  ${mm.map(m=>`<div class="small" style="margin-top:6px"><b style="color:var(--loden)">◆ ${esc(m.t)}</b> <span class="note">${wd(m.d)} ${fmtD(m.d)}</span></div>`).join("")}
+  ${lateItems.length?`<div class="small bad-c" style="margin-top:6px">${lateItems.length} überfällig aus früheren Wochen</div>`:""}
+  <div class="rows">${items.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}">${whoBadge(x.s.o)}<span class="tt">${esc(x.s.t)}</span><span class="note">${wd(x.s.due)}</span></div>`).join("")||(mm.length?"":`<div class="empty">nichts fällig</div>`)}</div></div>`}).join("");
+ const nodue=subs.filter(x=>!x.s.due&&x.s.p<100&&x.s.prio==="M"&&x.s.blk).length;
+ return `
+ <section class="panel"><div class="ph"><h2>Weg zum Release</h2></div><div style="background:var(--loden);border-radius:12px;padding:8px 10px">${ridge()}</div></section>
+ <section style="margin-top:16px"><div class="ph"><h2>Die nächsten vier Wochen</h2><span class="note">Termine der Teilaufgaben und Meilensteine</span></div><div class="weeks">${weekHtml}</div>
+  ${nodue?`<div class="note" style="margin-top:6px">${nodue} Release-Blocker haben noch keinen Termin. <a href="#tasks" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'>Anzeigen</a></div>`:""}</section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Meilensteine</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addMs">+ Meilenstein</button></div>
+   ${ms.map((m,i)=>{const dt=daysTo(m.d);return `<div class="msi ${m.done||dt<0?"past":i===nextI?"next":""}"><span class="note">${wd(m.d)} ${fmtDY(m.d)}</span><span class="tt">${m.done?"✓ ":""}${esc(m.t)}</span>
+    <span class="row"><span class="note">${m.done?"erledigt":dt===0?"heute":dt>0?"in "+dt+" T":"vor "+(-dt)+" T"}</span><span class="ro-hide"><button class="btn sm ghost" data-act="msDone" data-id="${m.id}">${m.done?"offen":"erledigt"}</button><button class="btn sm ghost" data-act="editMs" data-id="${m.id}">ändern</button></span></span></div>`}).join("")||`<div class="empty">keine</div>`}
+   <div class="note" style="margin-top:8px">Release-Datum: ${wd(data.meta.release||"2026-12-28")} ${fmtDY(data.meta.release||"2026-12-28")} <button class="btn sm ghost ro-hide" data-act="editRelease">ändern</button></div></div>
+  <div class="panel"><h2>Verlauf</h2>${burnChart()}</div>
+ </section>`}
+
+// ================= Tab: Team =================
+function tabTeam(){
+ const subs=[...eachSub(data)];
+ const stats=p=>{const ss=subs.filter(x=>(x.s.o||"")===p.k);const open=ss.filter(x=>x.s.p<100);
+  return{active:ss.filter(x=>isActive(x.s)),open:open.length,must:open.filter(x=>x.s.prio==="M").length,rem:open.reduce((n,x)=>n+(+x.s.w||1)*(100-x.s.p)/100,0),
+   late:open.filter(x=>x.s.due&&daysTo(x.s.due)<0).length,done7:ss.filter(x=>x.s.p>=100&&x.s.doneAt&&daysTo(x.s.doneAt)>=-7).length,blk:open.filter(x=>x.s.blk).length}};
+ const ppl=people();const rows=ppl.map(p=>({p,st:stats(p)}));const mx=Math.max(1,...rows.map(r=>r.st.rem));
+ const card=({p,st})=>`<div class="pcard"><div class="top">${whoBadge(p.k,true)}<div style="flex:1;min-width:0"><div class="name">${esc(p.n)}</div><div class="note">${esc(p.role||(HUMANS(p.k)?"Rolle noch offen":p.k?"Claude-Projekt":"nicht zugeordnet"))}</div></div>${p.k?`<button class="btn sm ro-hide" data-act="editPerson" data-p="${esc(p.k)}">ändern</button>`:""}</div>
+  ${p.k?`<div class="focus">${p.focus?esc(p.focus):`<span class="muted">kein Status eingetragen</span>`}${p.focusAt?` <span class="note">${esc(ago(p.focusAt))}</span>`:""}${p.hours||p.away?`<div class="note">${p.hours?esc(p.hours)+" Std./Woche":""}${p.hours&&p.away?". ":""}${p.away?"Abwesend: "+esc(p.away):""}</div>`:""}</div>`:""}
+  <div class="small"><b>${st.active.length}</b> aktiv, <b>${st.open}</b> offen (${st.must} Must${st.blk?`, ${st.blk} Blocker`:""}), <b>${st.done7}</b> fertig in 7 Tagen${st.late?`, <span class="bad-c">${st.late} überfällig</span>`:""}</div>
+  ${st.active.map(x=>`<div class="row small rowlink" data-goto-sub="${x.s.id}" style="margin-top:4px"><span class="st st-doing">aktiv</span>${esc(x.s.t)}</div>`).join("")}
+  <div class="acts"><button class="btn sm" data-go="tasks" data-f='${JSON.stringify({who:p.k,stat:"notdone"})}'>Aufgaben zeigen</button></div></div>`;
+ const pk=ppl.map(p=>p.k);
+ const matrix=`<table class="t matrix"><thead><tr><th>Gewerk</th>${ppl.map(p=>`<th title="${esc(p.n)}">${whoBadge(p.k)}</th>`).join("")}</tr></thead><tbody>${data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs).filter(s=>s.p<100);
+  return `<tr><td>${esc(a.t)}</td>${pk.map(k=>{const n=ss.filter(s=>(s.o||"")===k).length,m=ss.filter(s=>(s.o||"")===k&&s.prio==="M").length;return n?`<td class="c" data-go="tasks" data-f='${JSON.stringify({area:a.id,who:k,stat:"notdone"})}' title="${n} offen, davon ${m} Must"><b>${n}</b>${m!==n?`<span class="note"> (${m})</span>`:""}</td>`:`<td class="note">–</td>`}).join("")}</tr>`}).join("")}</tbody></table>`;
+ return `
+ <section class="people">${rows.filter(r=>HUMANS(r.p.k)).map(card).join("")}</section>
+ <section class="panel" style="margin-top:16px"><div class="ph"><h2>Wer hat welche offenen Aufgaben?</h2><span class="note">Zahl = offene Teilaufgaben, in Klammern Must. Klick zeigt sie.</span></div><div style="overflow-x:auto">${matrix}</div>
+  <div class="note" style="margin-top:6px">Umverteilen: in einer Aufgabe „Ich arbeite dran“ oder unter <i>Bearbeiten</i> im Reiter Aufgaben einen ganzen Bereich auf einmal zuweisen.</div></section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Auslastung</h2><div class="note" style="margin-bottom:6px">Verbleibender Aufwand der offenen Teilaufgaben (klein 1, mittel 2, groß 3, anteilig nach Fortschritt).</div>
+   ${rows.filter(r=>r.st.open||r.p.k==="").map(r=>`<div class="load rowlink" data-go="tasks" data-f='${JSON.stringify({who:r.p.k,stat:"notdone"})}'><span>${whoBadge(r.p.k)} ${esc(r.p.n)}</span><div class="bar"><i style="width:${r.st.rem/mx*100}%;background:${r.p.c}"></i></div><span class="note">${r.st.open} offen</span></div>`).join("")}
+   <div class="note" style="margin-top:6px">„offen“ = noch niemand eingetragen. Agenten-Zeilen zeigen, was die Claude-Projekte laut Plan erledigen.</div></div>
+  <div class="panel"><h2>Claude-Projekte und Rest</h2>${rows.filter(r=>!HUMANS(r.p.k)).map(card).join("")}</div>
+ </section>`}
+
+// ================= Tab: GitHub live =================
+function tabGithub(){
+ if(!useRemote())return `<div class="panel empty">Mit GitHub-Token unter Einstellungen sichtbar: CI, Builds, Pull Requests, Issues und Commits.</div>`;
+ const e=live.err||{};const errNote=k=>e[k]?`<div class="note bad-c">Nicht lesbar: ${esc(e[k])}. Token-Rechte prüfen.</div>`:"";
+ const runs=live.runs||[],last=runs.find(r=>r.status==="completed"),art=latestBuild();
+ const iss=Object.values(live.issues||{}).filter(i=>!i.pr);const openI=iss.filter(i=>i.state==="open");
+ const cnt=l=>openI.filter(i=>i.labels.includes(l)).length;
+ const subByIss={};for(const x of eachSub(data))if(x.s.iss)subByIss[x.s.iss]=x;
+ const age=ts=>{const d=-daysTo(ts);return d<=0?"heute":d===1?"1 Tag":d+" Tage"};
+ const prs=(live.prs||[]).slice().sort((a,b)=>a.created.localeCompare(b.created));
+ const merged=(live.merged||[]).filter(p=>daysTo(p.at)>=-7);
+ const labs=[["needs:joshua","wartet auf Joshua"],["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
+ const list=arr=>arr.map(i=>`<div class="small"><a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)} <span class="note">${esc(ago(i.upd))}</span>${subByIss[i.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[i.n].s.id}">im Tracker</button>`:""}</div>`).join("");
+ return `
+ <div class="row note" style="margin-bottom:10px">GitHub-Daten ${live.at?esc(ago(live.at)):"noch nicht geladen"}, automatisch alle 5 Minuten. <button class="btn sm" data-act="liveNow">jetzt laden</button></div>
+ <section class="kpis">
+  <div class="kpi"><div class="l">CI auf main</div><div class="v ${last?(last.concl==="success"?"ok-c":"bad-c"):""}">${last?(last.concl==="success"?"grün":"rot"):"–"}</div><div class="s">${last?`${esc(timeDE(last.at))}, ${esc(last.sha)} <a href="${esc(last.url)}" target="_blank" rel="noopener">Lauf</a>`:""}</div></div>
+  <div class="kpi"><div class="l">Neuester Windows-Build</div><div class="v" style="font-size:24px">${art?esc(art.sha):"–"}</div><div class="s">${art?`${esc(timeDE(art.at))} <a href="${ghUrl("/actions/runs/"+art.run)}" target="_blank" rel="noopener">Download</a>`:""}</div></div>
+  <div class="kpi"><div class="l">Offene Pull Requests</div><div class="v">${prs.length}</div><div class="s">${prs.filter(p=>p.draft).length} Entwürfe, ${prs.filter(p=>-daysTo(p.created)>=2).length} älter als 2 Tage</div></div>
+  <div class="kpi"><div class="l">Offene Issues</div><div class="v">${openI.length}</div><div class="s">${merged.length} PRs gemergt in 7 Tagen</div></div>
+ </section>
+ <section class="grid g2">
+  <div class="panel"><h2>Offene Pull Requests</h2>${errNote("prs")}<div class="rows">${prs.map(p=>`<div class="small"><div class="row"><a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener"><b>#${p.n}</b></a> ${esc(p.title)}</div><div class="note">${p.draft?"Entwurf, ":""}offen seit ${age(p.created)}, ${esc(p.user||"")}, Branch ${esc(p.branch||"")}${subByIss[p.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[p.n].s.id}">im Tracker</button>`:""}</div></div>`).join("")||`<div class="empty">keine</div>`}</div></div>
+  <div class="panel"><h2>Gemergt in den letzten 7 Tagen</h2>${errNote("merged")}<div class="rows" style="max-height:420px;overflow:auto">${merged.map(p=>`<div class="small"><a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)} <span class="note">${esc(timeDE(p.at))}</span></div>`).join("")||`<div class="empty">keine</div>`}</div></div>
+ </section>
+ <section class="grid g3" style="margin-top:16px">
+  <div class="panel"><h2>Issues nach Label</h2>${errNote("issues")}${labs.map(([l,n])=>`<div class="load"><span>${esc(n)}</span><div class="bar"><i style="width:${openI.length?cnt(l)/openI.length*100:0}%;background:${l==="P0"||l==="P1"||l==="bug"?"var(--alm)":l==="needs:joshua"?"#b5762a":"var(--loden)"}"></i></div><a class="small" href="${ghUrl("/issues?q="+encodeURIComponent("is:issue is:open label:"+l))}" target="_blank" rel="noopener">${cnt(l)} offen</a></div>`).join("")}</div>
+  <div class="panel"><h2>Wartet auf Joshua</h2><div class="rows">${list(openI.filter(i=>i.labels.includes("needs:joshua")))||`<div class="empty">nichts</div>`}</div></div>
+  <div class="panel"><h2>P0, P1 und Bugs</h2><div class="rows">${list(openI.filter(i=>["P0","P1","bug"].some(l=>i.labels.includes(l))))||`<div class="empty">nichts</div>`}</div></div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>CI-Läufe auf main</h2>${errNote("runs")}<table class="t"><tbody>${runs.map(r=>`<tr><td>${r.status!=="completed"?'<span class="warn-c">läuft</span>':r.concl==="success"?'<span class="ok-c">grün</span>':`<span class="bad-c">${esc(r.concl||"")}</span>`}</td><td>${esc(r.name)}</td><td>${esc(r.sha)}</td><td class="note">${esc(timeDE(r.at))}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">öffnen</a></td></tr>`).join("")}</tbody></table></div>
+  <div class="panel"><h2>Letzte Commits auf main</h2>${errNote("commits")}<div class="rows">${(live.commits||[]).map(c=>`<div class="small"><code>${esc(c.sha)}</code> ${esc(c.msg)} <span class="note">${esc(ago(c.at))}</span></div>`).join("")}</div></div>
+ </section>`}
+
+// ================= Tab: Team-Raum =================
+function tabRoom(){
+ const m=data.meta.meeting||{};const ag=(data.agenda||[]).slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0)||String(a.at).localeCompare(String(b.at)));
+ const ex=(data.expenses||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));const sum=ex.reduce((n,e)=>n+(+e.amt||0),0);const budget=+data.meta.budget||0;
+ const byP={};for(const e of ex)byP[e.by||""]=(byP[e.by||""]||0)+(+e.amt||0);
+ const dec=live.decisions||[];const dD=dec.filter(d=>d.id.startsWith("D-")).slice(0,8),dV=dec.filter(d=>d.id.startsWith("V-"));
+ const links=(data.links||[]).length?data.links:[];
+ const defLinks=[["Repo",ghUrl("")],["Issues",ghUrl("/issues")],["Pull Requests",ghUrl("/pulls")],["Actions und Builds",ghUrl("/actions")],["Tracker (Web)","https://bastiii96.github.io/wollhorn-tracker/"],["Steamworks","https://partner.steamgames.com/"]];
+ return `
+ <section class="grid g2">
+  <div class="panel"><div class="ph"><h2>Nächstes Treffen</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editMeeting">ändern</button></div>
+   <div class="focus">${m.d?`<b>${wd(m.d)} ${fmtDY(m.d)}${m.time?", "+esc(m.time):""}</b>${daysTo(m.d)>=0?` <span class="note">(${daysTo(m.d)===0?"heute":"in "+daysTo(m.d)+" Tagen"})</span>`:` <span class="note">(vorbei)</span>`}${m.where?`<div class="note">${esc(m.where)}</div>`:""}`:`<span class="muted">Kein Termin eingetragen.</span>`}</div>
+   <div class="ph"><h3 style="margin:6px 0">Themen</h3><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addAgenda">Thema hinzufügen</button></div>
+   <div class="rows">${ag.map(a=>`<div class="row small"><label class="row" style="flex:1"><input type="checkbox" data-agenda="${a.id}" ${a.done?"checked":""} ${VIEW_ONLY?"disabled":""}><span style="${a.done?"text-decoration:line-through;color:var(--mute)":""}">${esc(a.t)}</span></label><span class="note">${esc(a.by||"")}</span><button class="btn sm ghost ro-hide" data-act="delItem" data-id="${a.id}" aria-label="Thema löschen">✕</button></div>`).join("")||`<div class="empty">Noch keine Themen. Alles, was ihr beim nächsten Treffen klären wollt, hier sammeln.</div>`}</div>
+   ${ag.some(a=>a.done)?`<div class="acts"><button class="btn sm ro-hide" data-act="clearAgenda">Erledigte Themen entfernen</button></div>`:""}</div>
+  <div class="panel"><div class="ph"><h2>Entscheidungen</h2><span class="note">aus docs/DECISIONS.md</span><span class="sp"></span><a class="small" href="${ghUrl("/blob/main/docs/DECISIONS.md")}" target="_blank" rel="noopener">alle</a></div>
+   ${dec.length?`<div class="rows" style="max-height:440px;overflow:auto">${dD.map(d=>`<div class="small"><b>${esc(d.id)}</b> <span class="note">${esc(d.date)}</span> ${mdInline(d.text.length>220?d.text.slice(0,219)+"…":d.text)}</div>`).join("")}</div>
+   ${dV.length?`<h3>Offene Vorschläge (${dV.length})</h3><div class="rows" style="max-height:300px;overflow:auto">${dV.map(d=>`<div class="small"><b>${esc(d.id)}</b> ${mdInline(d.text.length>200?d.text.slice(0,199)+"…":d.text)}</div>`).join("")}</div>`:""}`:`<div class="empty">${useRemote()?"wird geladen …":"Mit Token sichtbar."}</div>`}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Ausgaben</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editBudget">Budget</button><button class="btn sm pri ro-hide" data-act="addExpense">Ausgabe eintragen</button></div>
+   <div class="row" style="gap:18px;margin-bottom:8px"><div><div class="note">bisher</div><div class="num" style="font-size:26px;font-weight:800">${eur(sum)}</div></div>${budget?`<div><div class="note">Budget</div><div class="num" style="font-size:26px;font-weight:800">${eur(budget)}</div></div><div style="flex:1;min-width:140px"><div class="bar"><i style="width:${Math.min(100,sum/budget*100)}%;background:${sum>budget?"var(--alm)":"var(--loden)"}"></i></div><div class="note">${sum>budget?"über Budget":"noch "+eur(budget-sum)}</div></div>`:`<div class="note">Kein Budget eingetragen.</div>`}</div>
+   ${Object.keys(byP).length?`<div class="note">Bezahlt von: ${Object.entries(byP).map(([k,v])=>esc(personName(k))+" "+eur(v)).join(", ")}</div>`:""}
+   ${ex.length?`<table class="t" style="margin-top:6px"><thead><tr><th>Datum</th><th>Wofür</th><th>Betrag</th><th>Bezahlt von</th><th></th></tr></thead><tbody>${ex.map(e=>`<tr><td>${esc(fmtDY(e.d))}</td><td>${esc(e.t)}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</td><td class="num">${eur(e.amt)}</td><td>${esc(personName(e.by))}</td><td class="ro-hide"><button class="btn sm ghost" data-act="delItem" data-id="${e.id}" aria-label="Ausgabe löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Ausgaben. Zum Beispiel Steam-Direct-Gebühr, Meshy, Musiklizenz.</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Links</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addLink">Link hinzufügen</button></div>
+   <div class="rows">${defLinks.map(([t,u])=>`<div class="small"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></div>`).join("")}${links.map(l=>`<div class="row small"><a href="${esc(/^https?:\/\//.test(l.url)?l.url:"#")}" target="_blank" rel="noopener" style="flex:1">${esc(l.t)}</a><button class="btn sm ghost ro-hide" data-act="delItem" data-id="${l.id}" aria-label="Link löschen">✕</button></div>`).join("")}</div></div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Änderungsverlauf</h2><div class="rows" style="max-height:360px;overflow:auto">${(data.log||[]).slice(0,120).map(e=>`<div class="small"><span class="note">${esc(timeDE(e.at))}</span> <b>${esc(e.by)}</b>: ${esc(e.m)}</div>`).join("")}</div></div>
+  <div class="panel"><h2>Daten und Hilfe</h2>
+   <ul class="small" style="padding-left:18px;margin:0">
+    <li><b>Speichern:</b> Jede Änderung wird nach etwa einer Sekunde als Commit auf <code>${esc(cfg.branch)}</code> gespeichert. Gleichzeitige Änderungen anderer bleiben erhalten; nur bei demselben Feld derselben Aufgabe gewinnt der Letzte.</li>
+    <li><b>Offline:</b> Änderungen bleiben im Browser und werden nachgeholt. Oben steht dann „ungespeichert“.</li>
+    <li><b>Automatisch:</b> Daten der anderen alle ${+cfg.poll||60} s, GitHub (PRs, Issues, CI, Builds, STATUS.md, Entscheidungen) alle 5 Minuten.</li>
+    <li><b>Nicht automatisch:</b> Fortschritt % und „Im Spiel“ tragt ihr selbst ein. Ein geschlossenes Issue erscheint als Hinweis in der Übersicht.</li>
+    <li><b>Zwei Werte:</b> Fortschritt % ist der Arbeitsstand. „Im Spiel“ ist, was man in der exe testen kann. Für den Release zählt „im Spiel“.</li>
+   </ul>
+   <div class="acts ro-hide" style="margin-top:10px"><button class="btn sm" data-act="export">JSON exportieren</button><label class="btn sm">JSON importieren<input type="file" id="fImport" accept=".json" class="hide"></label></div>
+   <div class="note" style="margin-top:6px">${esc(data.meta.note||"")}</div></div>
+ </section>`}
+
+// ================= Render =================
+function render(){
+ if(!data)return;deferRender=false;
+ const tab=TABS.some(t=>t[0]===ui.tab)?ui.tab:"start";
+ const att=attention().length,act=[...eachSub(data)].filter(x=>x.s.o===me()&&isActive(x.s)).length;
+ const badge={start:att?`<span class="cnt ${attention().some(x=>x.col==="var(--alm)")?"bad":""}">${att}</span>`:"",mine:act?`<span class="cnt">${act}</span>`:"",github:(live.prs||[]).length?`<span class="cnt">${live.prs.length}</span>`:""};
+ $("#tabs").innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${l}${badge[k]||""}</a>`).join("");
+ $("#hTitle").textContent=data.meta.title||"Projekt-Tracker";document.title=(data.meta.title?data.meta.title+" – ":"")+"Projekt-Tracker";
+ $("#hSub").textContent=data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker";
+ const sel=$("#meSel");sel.innerHTML=people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
+ const fn={start:tabStart,mine:tabMine,tasks:tabTasks,game:tabGame,plan:tabPlan,team:tabTeam,github:tabGithub,room:tabRoom}[tab];
+ $("#view").innerHTML=fn();
+ $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
+ const imp=$("#fImport");if(imp)imp.onchange=importJSON;
+}
+
+// ================= Actions =================
+function setTab(t,f){ui.tab=t;if(f){ui.f=Object.assign({},f);if(t==="tasks")ui.taskView=ui.taskView||"list"}saveUI();if(location.hash!=="#"+t)history.replaceState(null,"","#"+t);render();window.scrollTo(0,0)}
+function gotoSub(id){const c=ctxOf(id);if(!c)return;ui.tab="tasks";ui.taskView="list";ui.f={};ui.open[c.a.id]=true;ui.open[c.t.id]=true;saveUI();history.replaceState(null,"","#tasks");render();
+ const el=$(`.sub[data-sub="${id}"]`);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.style.background="#fff6dc";setTimeout(()=>el.style.background="",1800)}}
+async function editSub(id){
+ const c=ctxOf(id);if(!c)return;const s=c.s;const ppl=people();
+ const fields=[
+  {label:"Titel",value:s.t,required:true},
+  {label:"Fortschritt % (Arbeitsstand)",type:"number",value:s.p,step:5},
+  {label:"Stand",options:[["","automatisch (offen / begonnen)"],["doing","in Arbeit"],["review","zur Prüfung"],["blocked","blockiert"]],value:s.st||""},
+  {label:"Blockiert durch (wenn blockiert)",value:s.bln||""},
+  {label:"Person",options:ppl.map(p=>[p.k,p.n]),value:s.o||""},
+  {label:"Priorität",options:Object.entries(PRIO),value:s.prio},
+  {label:"Aufwand",options:[["1","klein"],["2","mittel"],["3","groß"]],value:String(s.w||1)},
+  {label:"Release-Blocker",options:[["0","nein"],["1","ja"]],value:s.blk?"1":"0"},
+  {label:"Fällig am",type:"date",value:s.due||""},
+  {label:"Issue- oder PR-Nummer",value:s.iss||""},
+  {label:"Im Spiel",options:[["","nicht bewertet"],...IG_ORDER.map(k=>[k,IG[k].l])],value:s.ig||""},
+  {label:"Im Spiel – Nachweis oder Grund",value:s.ign||""},
+  {label:"Notiz",value:s.note||""}];
+ const r=await ask(c.a.t+" / "+c.t.t,fields,"Speichern");if(!r)return;
+ const nv={t:r[0],p:Math.max(0,Math.min(100,Math.round(+r[1]||0))),st:r[2],bln:r[3],o:r[4],prio:r[5],w:+r[6],blk:r[7]==="1",due:r[8],iss:r[9].replace(/^#/,""),ig:r[10],ign:r[11],note:r[12]};
+ const f={};for(const [k,v] of Object.entries(nv))if((s[k]??(k==="blk"?false:k==="w"?1:""))!==v)f[k]=v;
+ if(!Object.keys(f).length)return;if(!f.t&&"t" in f)delete f.t;
+ const what=Object.keys(f).map(k=>({t:"Titel",p:"Fortschritt "+s.p+" → "+f.p+" %",st:"Stand",bln:"Blockade",o:"Person → "+personName(f.o),prio:"Priorität",w:"Aufwand",blk:"Blocker",due:"Termin",iss:"Issue",ig:"im Spiel → "+(IG[f.ig]?IG[f.ig].l:"nicht bewertet"),ign:"Nachweis",note:"Notiz"}[k])).join(", ");
+ commit({k:"set",id,f:subPatch(s,f)},`${s.t}: ${what}`)}
+async function editPerson(k){
+ const p=person(k);const r=await ask(p.n,[{label:"Status: woran du gerade bist",value:p.focus||""},{label:"Rolle",value:p.role||""},{label:"Zeit pro Woche (Stunden)",value:p.hours||""},{label:"Abwesend (z. B. „bis 08.12.“), leer = da",value:p.away||""}],"Speichern");if(!r)return;
+ const f={focus:r[0],role:r[1],hours:r[2],away:r[3]};if(f.focus!==(p.focus||""))f.focusAt=new Date().toISOString();
+ commit({k:"pset",p:k,f},`${p.n}: Status aktualisiert`)}
+async function importJSON(e){const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!d.areas||d.schema!==3)throw new Error("keine Tracker-Datei in diesem Format");
+ if(!(await confirmBox("Die importierte Datei ersetzt den kompletten Stand"+(useRemote()&&remoteOK?", auch auf GitHub für alle":"")+". Weiter?","Importieren")))return;
+ data=d;normalize();snapshot(data);saveLocal();render();if(useRemote()&&remoteOK){const r=await ghPut(data,sha,"tracker: import ("+personName(cfg.user)+")");if(r.sha)sha=r.sha;else loadRemote()}}catch(err){showBanner("Import fehlgeschlagen: "+esc(err.message),"err")}e.target.value=""}
+
 document.addEventListener("click",async e=>{
  const tg=e.target.closest("[data-toggle]");if(tg&&!e.target.closest("input,select,button,a")){const id=tg.dataset.toggle;ui.open[id]=!ui.open[id];saveUI();tg.parentElement.classList.toggle("open");return}
- const bt=e.target.closest("[data-bars]");if(bt){ui.bars=ui.bars||{};ui.bars[bt.dataset.bars]=!ui.bars[bt.dataset.bars];saveUI();render();return}
- const go=e.target.closest("[data-goto]");if(go){const id=go.dataset.goto,tid=go.dataset.gotask,sid=go.dataset.gosub;ui.open[id]=true;if(tid)ui.open[tid]=true;saveUI();renderList();const el=(sid&&$(`tr[data-sub="${sid}"]`))||$(tid?"#task-"+tid:"#area-"+id);if(el)el.scrollIntoView({behavior:"smooth",block:sid?"center":"start"});return}
- const ia=e.target.closest("[data-igarea]");if(ia){$("#fArea").value=ia.dataset.igarea;$("#fIg").value="notok";renderList();$("#fQ").scrollIntoView({behavior:"smooth",block:"start"});return}
- const ifl=e.target.closest("[data-igfilter]");if(ifl){$("#fArea").value="";$("#fPrio").value="M";$("#fIg").value=ifl.dataset.igfilter;renderList();$("#fQ").scrollIntoView({behavior:"smooth",block:"start"});return}
- const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id;
- const f=id?findNode(data,id):null;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
+ const gs=e.target.closest("[data-goto-sub]");if(gs&&!e.target.closest("[data-act]")){gotoSub(gs.dataset.gotoSub);return}
+ const ga=e.target.closest("[data-goto-area]");if(ga){ui.open[ga.dataset.gotoArea]=true;setTab("tasks",{area:ga.dataset.gotoArea});return}
+ const go=e.target.closest("[data-go]");if(go&&!e.target.closest("[data-act]")){e.preventDefault();let f=null;try{f=go.dataset.f?JSON.parse(go.dataset.f):null}catch(x){}if(go.dataset.go==="tasks"&&!f)f={};setTab(go.dataset.go,f);return}
+ const ia=e.target.closest("[data-igarea]");if(ia){setTab("tasks",{area:ia.dataset.igarea,ig:"notok"});return}
+ const ifl=e.target.closest("[data-igfilter]");if(ifl){setTab("tasks",{prio:"M",ig:ifl.dataset.igfilter});return}
+ const b=e.target.closest("[data-act]");
+ for(const d of $$("details.more[open]"))if(!d.contains(e.target)||b)d.open=false;
+ if(!b)return;const act=b.dataset.act,id=b.dataset.id;
+ const f=id?findNode(data,id):null;const s=f&&f.node;const meN=personName(me());
  switch(act){
-  case"setP":{if(!f)return;const v=+b.dataset.v;if(f.node.p===v)return;commit({k:"set",id,f:{p:v,upd:stamp}},`${f.node.t}: ${f.node.p} → ${v} %`);break}
-  case"setIg":{if(!f)return;const v=b.dataset.v===f.node.ig?"":b.dataset.v;commit({k:"set",id,f:{ig:v,igAt:todayISO(),igBy:me,upd:stamp}},`${f.node.t}: im Spiel → ${v?IG[v].l:"nicht bewertet"}`);break}
-  case"editSub":ui.editSub=id;renderList();break;
-  case"closeEd":ui.editSub=null;renderList();break;
-  case"delSub":if(await confirmBox("Teilaufgabe „"+f.node.t+"“ löschen?","Löschen"))commit({k:"del",id},"gelöscht: "+f.node.t);break;
-  case"delTask":if(await confirmBox("Bereich „"+f.node.t+"“ mit allen Teilaufgaben löschen?","Löschen"))commit({k:"del",id},"Bereich gelöscht: "+f.node.t);break;
-  case"delArea":if(await confirmBox("Gewerk „"+f.node.t+"“ mit allem Inhalt löschen?","Löschen"))commit({k:"del",id},"Gewerk gelöscht: "+f.node.t);break;
-  case"addSub":{const r=await ask("Neue Teilaufgabe",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,p:0,w:1,o:"",prio:"M",iss:"",due:"",blk:false,note:"",upd:stamp};ui.open[id]=true;ui.editSub=item.id;commit({k:"add",parent:id,coll:"subs",item},"neu: "+t);break}
+  case"take":{if(s.o&&s.o!==me()&&HUMANS(s.o)&&!(await confirmBox(`„${s.t}“ ist bei ${personName(s.o)} eingetragen. Trotzdem übernehmen?`,"Übernehmen")))return;
+   commit({k:"set",id,f:subPatch(s,{o:me(),st:"doing"})},`${s.t}: ${meN} arbeitet dran`);break}
+  case"pause":commit({k:"set",id,f:subPatch(s,{st:""})},`${s.t}: pausiert`);break;
+  case"review":commit({k:"set",id,f:subPatch(s,{st:"review"})},`${s.t}: zur Prüfung`);break;
+  case"unreview":commit({k:"set",id,f:subPatch(s,{st:"doing"})},`${s.t}: zurück in Arbeit`);break;
+  case"block":{const r=await ask("Blockiert: "+s.t,[{label:"Was blockiert? Wer kann helfen?",value:s.bln||"",required:true}],"Als blockiert melden");if(!r)return;commit({k:"set",id,f:subPatch(s,{st:"blocked",bln:r[0]})},`${s.t}: blockiert (${r[0]})`);break}
+  case"unblock":commit({k:"set",id,f:subPatch(s,{st:s.o?"doing":"",bln:""})},`${s.t}: Blockade gelöst`);break;
+  case"plus":{const v=Math.min(100,(Math.floor(s.p/25)+1)*25);commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
+  case"done":commit({k:"set",id,f:subPatch(s,{p:100})},`${s.t}: fertig`);break;
+  case"reopen":commit({k:"set",id,f:subPatch(s,{p:75,st:""})},`${s.t}: wieder geöffnet`);break;
+  case"edit":editSub(id);break;
+  case"setP":{const v=+b.dataset.v;if(s.p===v)return;commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
+  case"setIg":{const v=b.dataset.v===s.ig?"":b.dataset.v;commit({k:"set",id,f:subPatch(s,{ig:v})},`${s.t}: im Spiel → ${v?IG[v].l:"nicht bewertet"}`);break}
+  case"delSub":if(await confirmBox("Teilaufgabe „"+s.t+"“ löschen?","Löschen"))commit({k:"del",id},"gelöscht: "+s.t);break;
+  case"delTask":if(await confirmBox("Bereich „"+s.t+"“ mit allen Teilaufgaben löschen?","Löschen"))commit({k:"del",id},"Bereich gelöscht: "+s.t);break;
+  case"delArea":if(await confirmBox("Gewerk „"+s.t+"“ mit allem Inhalt löschen?","Löschen"))commit({k:"del",id},"Gewerk gelöscht: "+s.t);break;
+  case"addSub":{const r=await ask("Neue Teilaufgabe",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,p:0,w:1,o:"",prio:"M",iss:"",due:"",blk:false,note:"",upd:stamp()};ui.open[id]=true;commit({k:"add",parent:id,coll:"subs",item},"neu: "+t);break}
   case"addTask":{const r=await ask("Neuer Bereich",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,d:"",subs:[]};ui.open[id]=true;ui.open[item.id]=true;commit({k:"add",parent:id,coll:"tasks",item},"neuer Bereich: "+t);break}
   case"addArea":{const r=await ask("Neues Gewerk",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,lane:"game",tasks:[]};ui.open[item.id]=true;commit({k:"add",coll:"areas",item},"neues Gewerk: "+t);break}
-  case"addMs":{const r=await ask("Neuer Meilenstein",[{label:"Titel",required:true},{label:"Datum",type:"date",value:todayISO(),required:true}]);if(!r)return;const[t,d]=r;if(!t||!/^\d{4}-\d{2}-\d{2}$/.test(d||""))return;commit({k:"add",coll:"milestones",item:{id:uid(),t,d,done:false}},"Meilenstein: "+t);break}
-  case"delMs":if(await confirmBox("Meilenstein „"+f.node.t+"“ löschen?","Löschen"))commit({k:"del",id},"Meilenstein gelöscht: "+f.node.t);break;
+  case"openAll":for(const a of data.areas){ui.open[a.id]=true;for(const t of a.tasks)ui.open[t.id]=true}saveUI();render();break;
+  case"closeAll":ui.open={};saveUI();render();break;
+  case"view":ui.taskView=b.dataset.v;saveUI();render();break;
+  case"takeFrom":ui.takeFrom=b.dataset.v;saveUI();render();break;
+  case"fMine":ui.f=Object.assign({},F(),{who:me()});saveUI();render();break;
+  case"fReset":ui.f={};saveUI();render();break;
+  case"fold":{const el=$("#stFold");if(el){el.classList.toggle("open");b.textContent=el.classList.contains("open")?"weniger":"ganz zeigen"}break}
+  case"editMe":editPerson(me());break;
+  case"editPerson":editPerson(b.dataset.p);break;
+  case"addMs":{const r=await ask("Neuer Meilenstein",[{label:"Titel",required:true},{label:"Datum",type:"date",value:todayISO(),required:true}]);if(!r||!r[0]||!/^\d{4}-\d{2}-\d{2}$/.test(r[1]))return;commit({k:"add",coll:"milestones",item:{id:uid(),t:r[0],d:r[1],done:false}},"Meilenstein: "+r[0]);break}
+  case"editMs":{const r=await ask("Meilenstein ändern",[{label:"Titel",value:s.t,required:true},{label:"Datum",type:"date",value:s.d,required:true},{label:"Löschen?",options:[["0","nein"],["1","ja, löschen"]],value:"0"}],"Speichern");if(!r)return;
+   if(r[2]==="1"){commit({k:"del",id},"Meilenstein gelöscht: "+s.t);break}if(r[0]!==s.t||r[1]!==s.d)commit({k:"set",id,f:{t:r[0],d:r[1]}},"Meilenstein geändert: "+r[0]);break}
+  case"msDone":commit({k:"set",id,f:{done:!s.done}},`Meilenstein ${s.t}: ${s.done?"wieder offen":"erledigt"}`);break;
+  case"editRelease":{const r=await ask("Release-Datum",[{label:"Datum",type:"date",value:data.meta.release||"",required:true}],"Speichern");if(r&&/^\d{4}-\d{2}-\d{2}$/.test(r[0]))commit({k:"meta",f:{release:r[0]}},"Release-Datum: "+fmtDY(r[0]));break}
+  case"igDone":{const art=latestBuild();const r=await ask("Ingame-Prüfung eintragen",[{text:"Wenn ihr einen Build gespielt und die Teilaufgaben unter „Im Spiel“ angepasst habt, hier festhalten, gegen welchen Build geprüft wurde."},{label:"Build (Commit)",value:art?art.sha:"",required:true},{label:"Wie geprüft",value:"Von Hand gespielt"}],"Eintragen");if(!r)return;
+   commit({k:"meta",f:{igCheck:{at:todayISO(),by:meN,sha:r[1],ref:"Build "+r[1],how:r[2]}}},"Ingame-Prüfung gegen Build "+r[1]);break}
+  case"addBuild":{const art=latestBuild();const r=await ask("Playtest eintragen",[{label:"Datum",type:"date",value:todayISO(),required:true},{label:"Build (Commit oder Name)",value:art?art.sha:""},{label:"Wer hat gespielt",value:meN},{label:"Eindruck",options:[["gut","gut"],["gemischt","gemischt"],["schlecht","schlecht"]],value:"gemischt"},{label:"Was ist aufgefallen?",value:""}],"Eintragen");if(!r)return;
+   commit({k:"add",coll:"builds",item:{id:uid(),d:r[0],ref:r[1],who:r[2],r:r[3],notes:r[4],by:meN}},"Playtest "+fmtD(r[0])+" ("+r[3]+")");break}
+  case"delItem":{const lbl=f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?","Löschen"))commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""));break}
+  case"editMeeting":{const m=data.meta.meeting||{};const r=await ask("Nächstes Treffen",[{label:"Datum",type:"date",value:m.d||""},{label:"Uhrzeit",value:m.time||""},{label:"Wo (Ort oder Link)",value:m.where||""}],"Speichern");if(!r)return;commit({k:"meta",f:{meeting:{d:r[0],time:r[1],where:r[2]}}},"Treffen: "+(r[0]?fmtDY(r[0]):"kein Termin"));break}
+  case"addAgenda":{const r=await ask("Thema fürs Treffen",[{label:"Thema",required:true}],"Hinzufügen");if(!r||!r[0])return;commit({k:"add",coll:"agenda",item:{id:uid(),t:r[0],by:meN,at:new Date().toISOString(),done:false}},"Thema: "+r[0]);break}
+  case"clearAgenda":{const done=(data.agenda||[]).filter(a=>a.done);if(done.length&&await confirmBox(done.length+" erledigte Themen entfernen?","Entfernen"))commit(done.map(a=>({k:"del",id:a.id})),done.length+" erledigte Themen entfernt");break}
+  case"addExpense":{const r=await ask("Ausgabe eintragen",[{label:"Wofür",required:true},{label:"Betrag in € (z. B. 92,50)",im:"decimal",required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:me()},{label:"Datum",type:"date",value:todayISO()},{label:"Notiz",value:""}],"Eintragen");if(!r)return;
+   const amt=Math.round(parseFloat(String(r[1]).replace(",","."))*100)/100;if(!(amt>0))return;commit({k:"add",coll:"expenses",item:{id:uid(),t:r[0],amt,by:r[2],d:r[3],note:r[4]}},`Ausgabe: ${r[0]} ${eur(amt)}`);break}
+  case"editBudget":{const r=await ask("Budget gesamt",[{label:"Betrag in €",im:"decimal",value:data.meta.budget||""}],"Speichern");if(!r)return;const v=Math.round(parseFloat(String(r[0]).replace(",","."))||0);commit({k:"meta",f:{budget:v}},"Budget: "+eur(v));break}
+  case"addLink":{const r=await ask("Link hinzufügen",[{label:"Titel",required:true},{label:"Adresse (https://…)",required:true}],"Hinzufügen");if(!r||!/^https?:\/\//.test(r[1]))return;commit({k:"add",coll:"links",item:{id:uid(),t:r[0],url:r[1]}},"Link: "+r[0]);break}
+  case"liveNow":loadLive(true);toast("GitHub wird geladen …");break;
+  case"export":{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="wollhorn-tracker-"+todayISO()+".json";a.click();break}
  }
 });
 document.addEventListener("change",e=>{
- const el=e.target;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
- if(el.dataset.id&&el.dataset.f){const f=findNode(data,el.dataset.id);if(!f)return;const k=el.dataset.f;let v=el.type==="checkbox"?el.checked:el.value;
-  if(k==="p")v=Math.max(0,Math.min(100,Math.round(+v||0)));if(k==="w")v=+v;if(k==="iss")v=String(v).replace(/^#/,"").trim();
-  if((f.node[k]??"")===v)return;const old=f.node[k];const fl={[k]:v,upd:stamp};if(k==="ig"||k==="ign"){fl.igAt=todayISO();fl.igBy=me}
-  const what=k==="p"?old+" → "+v+" %":k==="o"?"Person → "+personName(v):k==="ig"?"im Spiel → "+(IG[v]?IG[v].l:"nicht bewertet"):k==="ign"?"Nachweis im Spiel geändert":k+" geändert";
-  commit({k:"set",id:el.dataset.id,f:fl},`${f.node.t}: ${what}`);return}
- if(el.dataset.ms){const f=findNode(data,el.dataset.ms);const k=el.dataset.f;const v=el.type==="checkbox"?el.checked:el.value;commit({k:"set",id:el.dataset.ms,f:{[k]:v}},"Meilenstein "+f.node.t+" geändert");return}
+ const el=e.target;
+ if(el.classList.contains("flt")){F()[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;saveUI();render();return}
+ if(el.dataset.agenda){const f=findNode(data,el.dataset.agenda);if(f)commit({k:"set",id:f.node.id,f:{done:el.checked}},"Thema "+(el.checked?"erledigt":"wieder offen")+": "+f.node.t);return}
  if(el.dataset.taskT){const f=findNode(data,el.dataset.taskT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Bereich umbenannt: "+el.value);return}
  if(el.dataset.areaT){const f=findNode(data,el.dataset.areaT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Gewerk umbenannt: "+el.value);return}
+ if(el.dataset.bulk){const k=el.value;if(k==="__")return;const f=findNode(data,el.dataset.bulk);const open=f.node.subs.filter(s=>s.p<100&&(s.o||"")!==k);el.value="__";
+  if(!open.length)return;confirmBox(`${open.length} offene Teilaufgaben in „${f.node.t}“ an ${personName(k)} geben?`,"Zuweisen").then(y=>{if(y)commit(open.map(s=>({k:"set",id:s.id,f:{o:k,upd:stamp()}})),`${f.node.t}: ${open.length} Teilaufgaben → ${personName(k)}`)});return}
  if(el.dataset.areaLane){commit({k:"set",id:el.dataset.areaLane,f:{lane:el.value}},"Gewerk: Zuständigkeit geändert");return}
 });
-["#fQ","#fArea","#fWho","#fPrio","#fStat","#fIg","#fBlk"].forEach(s=>$(s).addEventListener(s==="#fQ"?"input":"change",renderList));
-$("#bMine").onclick=()=>{$("#fWho").value=cfg.user;renderList()};
-$("#bReset2").onclick=()=>{$("#fQ").value="";$("#fArea").value="";$("#fWho").selectedIndex=0;$("#fPrio").value="";$("#fStat").value="";$("#fIg").value="";$("#fBlk").checked=false;renderList()};
-$("#bOpenAll").onclick=()=>{for(const a of data.areas){ui.open[a.id]=true;for(const t of a.tasks)ui.open[t.id]=true}saveUI();renderList()};
-$("#bCloseAll").onclick=()=>{ui.open={};saveUI();renderList()};
-$("#bEdit").onclick=()=>{document.body.classList.toggle("editing");$("#bEdit").classList.toggle("on");if(!document.body.classList.contains("editing")){ui.editSub=null}render()};
-document.addEventListener("focusout",()=>{if(deferRender)setTimeout(()=>{if(deferRender&&!isTyping()){deferRender=false;render()}},0)});
+let qT=null;document.addEventListener("input",e=>{const el=e.target;if(el.classList.contains("flt")&&el.dataset.k==="q"){F().q=el.value;saveUI();clearTimeout(qT);qT=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('.flt[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},250)}});
+document.addEventListener("focusout",()=>{if(deferRender)setTimeout(()=>{if(deferRender&&!isTyping())render()},0)});
+window.addEventListener("pagehide",markSeen);
 window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue=""}});
-$("#bSync").onclick=()=>{if(useRemote()){loadRemote();loadIssues(true)}else openSettings()};
-$("#bExport").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="wollhorn-progress-"+todayISO()+".json";a.click()};
-$("#fImport").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!d.areas||d.schema!==3)throw new Error("keine Tracker-Datei in diesem Format");if(!(await confirmBox("Die importierte Datei ersetzt den kompletten Stand"+(useRemote()&&remoteOK?" – auch auf GitHub für alle":"")+". Weiter?","Importieren")))return;
- data=d;normalize();snapshot(data);saveLocal();render();if(useRemote()&&remoteOK){const r=await ghPut(data,sha,"tracker: import ("+personName(cfg.user)+")");if(r.sha)sha=r.sha;else loadRemote()}}catch(err){showBanner("Import fehlgeschlagen: "+esc(err.message),"err")}e.target.value=""};
-$("#bReset").onclick=async()=>{if(!(await confirmBox("Alles auf die Startdaten zurücksetzen?"+(useRemote()&&remoteOK?" Das überschreibt auch den Stand auf GitHub für alle!":""),"Zurücksetzen")))return;
- data=buildSeed();saveLocal();render();if(useRemote()&&remoteOK){const r=await ghPut(data,sha,"tracker: reset to seed ("+personName(cfg.user)+")");if(r.sha)sha=r.sha;else loadRemote()}};
+window.addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t)&&t!==ui.tab){ui.tab=t;saveUI();render();window.scrollTo(0,0)}});
+$("#meSel").addEventListener("change",e=>{cfg.user=e.target.value;saveCfg();render();toast("Du bist jetzt "+personName(cfg.user))});
+$("#bEdit").onclick=()=>{document.body.classList.toggle("editing");$("#bEdit").classList.toggle("on");if(document.body.classList.contains("editing")&&ui.tab!=="tasks")setTab("tasks");else render()};
+$("#bSync").onclick=()=>{if(useRemote()){loadRemote();loadLive(true)}else openSettings()};
 
 // Settings
 function openSettings(){const ppl=(data&&data.people)||DEFAULT_PEOPLE;$("#sUser").innerHTML=ppl.filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
@@ -658,25 +1016,28 @@ function readSettings(){return{user:$("#sUser").value,token:$("#sTok").value.tri
 $("#bSet").onclick=openSettings;
 $("#sTest").onclick=async()=>{const old=cfg;cfg=Object.assign({},cfg,readSettings());$("#sMsg").textContent="teste …";
  try{const r=await api("");if(!r.ok)throw new Error(r.status===404?"Repo nicht gefunden oder kein Zugriff (404)":"HTTP "+r.status);const j=await r.json();
-  const perm=j.permissions||{};const g=await ghGet();$("#sMsg").textContent="OK: "+j.full_name+(perm.push?" · Schreibrecht vorhanden":" · nur Lesen!")+(g.missing?" · Datendatei noch nicht angelegt":" · Datendatei gefunden")}
+  const perm=j.permissions||{};const g=await ghGet();const chk=async p=>{try{const x=await api(p);return x.ok}catch(e){return false}};
+  const pr=await chk("/pulls?per_page=1"),ac=await chk("/actions/runs?per_page=1"),is=await chk("/issues?per_page=1");
+  $("#sMsg").textContent="OK: "+j.full_name+(perm.push?", Schreibrecht vorhanden":", nur Lesen!")+(g.missing?", Datendatei noch nicht angelegt":", Datendatei gefunden")+". Live-Daten: Issues "+(is?"ja":"nein")+", PRs "+(pr?"ja":"nein")+", CI/Builds "+(ac?"ja":"nein")+"."}
  catch(e){$("#sMsg").textContent="Fehler: "+e.message}cfg=old};
 $("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value==="save"){const n=readSettings();const changedSrc=n.token!==cfg.token||n.repo!==cfg.repo||n.branch!==cfg.branch||n.path!==cfg.path;cfg=Object.assign(cfg,n);saveCfg();
- if(changedSrc){sha=null;pending=[];remoteOK=false;restorePending()}render();if(useRemote())loadRemote(true);else{setPill("lokal","warn");showBanner("")}startPoll()}});
+ if(changedSrc){sha=null;pending=[];remoteOK=false;restorePending();live={issues:{},at:0}}render();if(useRemote()){loadRemote();loadLive(true)}else{setPill("lokal","warn");showBanner("")}startPoll()}});
 
-// ---------- Init ----------
+// ================= Init =================
 (function init(){
- if(PUBLIC_BUILD)document.body.classList.add("pub");
+ const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))ui.tab=h;
  if(VIEW_ONLY){document.body.classList.add("view");data=SNAPSHOT||buildSeed();normalize();render();setPill("Ansicht","");
-  showBanner(`Nur-Ansicht mit dem Stand vom ${esc(new Date(data.meta.updated||Date.now()).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}. Bearbeitet wird im Tracker aus dem Repo (<a href="${REPO_URL}/tree/main/tools/tracker" target="_blank" rel="noopener">tools/tracker</a>). Claude aktualisiert diese Ansicht auf Zuruf.`);return}
+  showBanner(`Nur-Ansicht mit dem Stand vom ${esc(new Date(data.meta.updated||Date.now()).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}. Bearbeitet und live: <a href="https://bastiii96.github.io/wollhorn-tracker/" target="_blank" rel="noopener">Tracker im Web</a>.`);return}
  try{data=JSON.parse(lsGet(LS.data)||"null")}catch(e){data=null}
  if(!data||!data.areas||data.schema!==3)data=buildSeed();
- normalize();snapshot(data);render();
- if(useRemote()){restorePending();loadRemote(true);startPoll();setInterval(()=>{if(!document.hidden)loadIssues()},310000)}
- else if(PUBLIC_BUILD){document.body.classList.add("view");setPill("nicht verbunden","warn");$("#bSet").classList.remove("ro-hide");
-  showBanner(`<b>Einmal einrichten:</b> Einstellungen → Name wählen → GitHub-Token einfügen → Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
- else{setPill("lokal · nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle drei denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}
- document.addEventListener("visibilitychange",()=>{if(!document.hidden&&useRemote()&&!pending.length)loadRemote()});
+ normalize();snapshot(data);
+ if(useRemote()){restorePending();render();loadRemote();loadLive(true);startPoll();setInterval(()=>{if(!document.hidden)loadLive()},300000)}
+ else if(PUBLIC_BUILD){document.body.classList.add("view");data=emptyData();render();setPill("nicht verbunden","warn");$("#bSet").classList.remove("ro-hide");
+  showBanner(`<b>Einmal einrichten:</b> Einstellungen öffnen, Namen wählen, GitHub-Token einfügen, Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
+ else{render();setPill("lokal, nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){markSeen();return}if(useRemote()){if(pending.length)sync();else loadRemote();loadLive()}});
 })();
+
 </script>
 </body>
 </html>
