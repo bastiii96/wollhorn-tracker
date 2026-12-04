@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projekt-Tracker</title>
+<style>
+:root{
+ --bg:#f4f1ea; --card:#fffdf8; --ink:#23211d; --mute:#6f6a60; --line:#e4ded1;
+ --acc:#2f6f68; --acc2:#c8862b; --done:#3c8d5a; --wip:#d9a03a; --open:#d8d2c4; --bad:#b9483b;
+ --must:#2f6f68; --should:#8a6fb0; --could:#9a9384;
+ --r:10px; --sh:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--acc)}
+header{position:sticky;top:0;z-index:20;background:#23211d;color:#f4f1ea;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;letter-spacing:.06em;font-weight:700}
+header .sub{color:#b9b2a3;font-size:12px}
+header .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;background:#3a3731;color:#e8e2d4;white-space:nowrap}
+.pill.ok{background:#2e5a45}.pill.warn{background:#7a5a20}.pill.err{background:#7a2e26}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{padding:2px 8px;font-size:12px}
+header .btn{background:#3a3731;border-color:#4a463e;color:#f4f1ea}
+header .btn.on{background:var(--acc2);border-color:var(--acc2);color:#1d1b17}
+main{max-width:1280px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1}
+.kpi .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.kpi .s{color:var(--mute);font-size:12px;margin-top:4px}
+.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.arearow{display:grid;grid-template-columns:minmax(120px,210px) 1fr 46px;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
+.arearow:hover .an{color:var(--acc)}
+.an{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pct{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{height:12px;border-radius:6px;background:var(--open);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .d{background:var(--done)}.bar .w{background:var(--wip)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.donuts{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-around}
+.donut{text-align:center;font-size:12px;color:var(--mute)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+.filters input,.filters select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 9px}
+.filters input[type=search]{flex:1;min-width:180px}
+.area{margin-bottom:12px;padding:0;overflow:hidden;scroll-margin-top:72px}
+.ahead{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;user-select:none}
+.ahead:hover{background:#faf6ee}
+.ahead .t{font-weight:700;font-size:15px;flex:1;min-width:0}
+.lane{font-size:11px;border-radius:5px;padding:1px 6px;border:1px solid var(--line);color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.ahead .bar{width:160px;flex:none}
+@media(max-width:600px){.ahead .bar{width:70px}}
+.chev{transition:transform .15s;color:var(--mute);width:14px;flex:none}
+.open>.ahead .chev,.open>.thead .chev{transform:rotate(90deg)}
+.abody{display:none;border-top:1px solid var(--line)}
+.open>.abody{display:block}
+.task{border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.thead{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 26px;cursor:pointer}
+.thead:hover{background:#faf6ee}
+.thead .t{flex:1;font-weight:600;min-width:0}
+.thead .bar{width:120px;height:8px;flex:none}
+@media(max-width:600px){.thead .bar{width:50px}}
+.tbody{display:none;padding:0 14px 10px 26px}
+.open>.tbody{display:block}
+table{width:100%;border-collapse:collapse}
+td{padding:6px 6px;border-top:1px solid #f0ebe0;vertical-align:middle}
+td.c-t{width:auto}
+td.c-p{width:150px}
+td.c-o,td.c-pr{width:1%;white-space:nowrap}
+.sub-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.note{color:var(--mute);font-size:12px}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;color:#fff;white-space:nowrap}
+.pM{background:var(--must)}.pS{background:var(--should)}.pC{background:var(--could)}
+.blk{background:var(--bad)}
+.who{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:11px;font-size:11px;font-weight:700;color:#fff;padding:0 7px}
+.due{font-size:11px;color:var(--mute);white-space:nowrap}
+.due.late{color:var(--bad);font-weight:700}
+.iss{font-size:12px;white-space:nowrap}
+.mini{height:8px}
+.pv{font-variant-numeric:tabular-nums;font-size:12px;width:34px;text-align:right;display:inline-block}
+.pcell{display:flex;align-items:center;gap:6px}
+.pcell .bar{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:2px 7px;font-size:12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--acc);color:#fff}
+body:not(.editing) .edit-only{display:none!important}
+body.editing .view-only{display:none!important}
+.ed{border:1px solid var(--line);border-radius:6px;padding:2px 5px;background:#fff;max-width:100%}
+.ed.t{width:100%;min-width:160px}
+.ed.n{width:100%}
+.ed.s{width:auto}
+.ed.i{width:58px}
+.ed.d{width:130px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
+.sub-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,max-content));gap:6px 10px;align-items:center;margin-top:4px}
+.sub-edit label{font-size:11px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.x{color:var(--bad);border-color:#e9c9c4}
+.ms{display:flex;flex-direction:column;gap:6px}
+.msi{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:center;font-size:13px}
+.msi .dd{font-variant-numeric:tabular-nums;color:var(--mute)}
+.msi.past{opacity:.55}
+.msi.next .tt{font-weight:700}
+.cnt{font-size:12px;color:var(--mute);white-space:nowrap}
+.log{max-height:260px;overflow:auto;font-size:12px}
+.log div{padding:4px 0;border-bottom:1px solid #f0ebe0}
+.log .when{color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:12px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card)}
+dialog::backdrop{background:rgba(20,18,15,.45)}
+.dlg{padding:18px}
+.dlg h3{margin:0 0 10px}
+.dlg label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+.dlg input,.dlg select{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff}
+.dlg .hint{font-size:12px;color:var(--mute);margin-top:6px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.banner{background:#fff4dd;border:1px solid #ecd39a;color:#5d4513;border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px}
+.banner.err{background:#fbe7e4;border-color:#e8b5ad;color:#6d241b}
+.muted{color:var(--mute)}
+.hide{display:none!important}
+svg text{font-family:inherit}
+.people{display:flex;flex-direction:column;gap:7px}
+.prow{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px}
+.arearow.grp .an{font-weight:600}
+.arearow.subrow{padding:2px 0 2px 20px}.arearow.subrow .an{font-size:12px;color:var(--mute)}.arearow.subrow .pct{font-weight:500;font-size:12px}
+.bar.thin{height:7px}
+.chev.rot{transform:rotate(90deg)}
+.area,.task{scroll-margin-top:72px}
+.info{margin:0;padding-left:18px;font-size:13px}.info li{margin:4px 0}
+.iss-o{color:#2e7d32}.iss-c{color:#7b4fa0}
+@media(max-width:600px){header{padding:8px 10px;gap:6px}header h1{font-size:15px}header .sub{display:none}header .btn{padding:4px 8px;font-size:12px}header .sp{display:none}}
+body.view .ro-hide{display:none!important}
+body.pub .pub-hide{display:none!important}
+footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>Projekt-Tracker</h1><div class="sub" id="hSub">–</div></div>
+ <div class="sp"></div>
+ <span class="pill" id="syncPill">lokal</span>
+ <button class="btn ro-hide" id="bEdit" title="Bearbeiten ein/aus">Bearbeiten</button>
+ <button class="btn ro-hide" id="bSync" title="Jetzt von GitHub laden">Aktualisieren</button>
+ <button class="btn ro-hide" id="bSet">Einstellungen</button>
+</header>
+<main>
+ <div id="banner"></div>
+ <section class="grid kpis" id="kpis"></section>
+ <section class="grid two" style="margin-top:14px">
+  <div class="card"><h2>Fortschritt je Gewerk und Bereich</h2><div id="areaBars"></div>
+   <div class="legend"><span><b style="background:var(--done)"></b>fertig</span><span><b style="background:var(--wip)"></b>in Arbeit (anteilig)</span><span><b style="background:var(--open)"></b>offen</span><span class="muted">gewichtet nach Aufwand · Klick auf ein Gewerk zeigt seine Bereiche</span></div>
+  </div>
+  <div class="grid" style="gap:14px">
+   <div class="card"><h2>Gesamt</h2><div class="donuts" id="donuts"></div></div>
+   <div class="card"><h2>Verlauf (täglich)</h2><div id="burn"></div></div>
+  </div>
+ </section>
+ <section class="grid two" style="margin-top:14px">
+  <div class="card"><h2>Meilensteine</h2><div class="ms" id="ms"></div>
+   <div class="row-actions edit-only"><button class="btn sm" data-act="addMs">+ Meilenstein</button></div></div>
+  <div class="grid" style="gap:14px">
+   <div class="card"><h2>Offene Arbeit je Person</h2><div class="people" id="people"></div></div>
+   <div class="card"><h2>Fällig in den nächsten 7 Tagen</h2><div id="dueSoon" class="log"></div></div>
+   <div class="card hide" id="hintCard"><h2>Hinweise aus GitHub</h2><div id="hints" class="log"></div></div>
+  </div>
+ </section>
+
+ <div class="filters">
+  <input type="search" id="fQ" placeholder="Suchen (Titel, Notiz, #Issue) …">
+  <select id="fArea"><option value="">Alle Gewerke</option></select>
+  <select id="fWho"><option value="">Alle Personen</option></select>
+  <select id="fPrio"><option value="">Alle Prioritäten</option><option value="M">Must</option><option value="S">Should</option><option value="C">Could</option></select>
+  <select id="fStat"><option value="">Alle Stände</option><option value="open">offen (0 %)</option><option value="wip">in Arbeit</option><option value="notdone">nicht fertig</option><option value="done">fertig</option></select>
+  <label class="cnt"><input type="checkbox" id="fBlk"> nur Release-Blocker</label>
+  <button class="btn sm" id="bMine">nur meine</button><button class="btn sm" id="bReset2">Filter zurücksetzen</button><button class="btn sm" id="bOpenAll">alle auf</button><button class="btn sm" id="bCloseAll">alle zu</button>
+  <span class="cnt" id="fCount"></span>
+ </div>
+ <section id="list"></section>
+ <div class="row-actions edit-only"><button class="btn" data-act="addArea">+ Gewerk</button></div>
+
+ <section class="grid two" style="margin-top:14px">
+  <div class="card"><h2>Letzte Änderungen</h2><div class="log" id="log"></div></div>
+  <div class="card"><h2>So bleibt der Tracker aktuell</h2>
+   <ul class="info">
+    <li><b>Änderungen der anderen</b> kommen von selbst: alle 60 s und sobald du den Tab wieder öffnest. Sofort: <i>Aktualisieren</i>.</li>
+    <li><b>Fortschritt trägt ihr selbst ein</b> (<i>Bearbeiten</i> → 0/25/50/75/100). GitHub-Änderungen am Code ändern die Prozente nicht automatisch.</li>
+    <li><b>Verknüpfte Issues und PRs</b> zeigen ihren Status live (● offen, ✓ geschlossen). Ist ein <i>Issue</i> geschlossen, die Teilaufgabe aber nicht bei 100 %, erscheint oben ein Hinweis mit Ein-Klick-Übernahme. Bei PRs nicht: gemergt heißt nicht fertig.</li>
+    <li><b>Neue Tracker-Version</b> im Repo: Oben erscheint ein Hinweis. Dann die Datei <code>tools/tracker/index.html</code> neu herunterladen bzw. <code>git pull</code>. Eure Daten bleiben erhalten, sie liegen getrennt auf dem Branch.</li>
+    <li><b>Token abgelaufen</b> (rote Meldung, Fehler 401): neuen Token erzeugen, unter <i>Einstellungen</i> einfügen.</li>
+    <li><b>Nicht nötig:</b> Merge, Pull Request oder CI. Jede Änderung ist direkt ein Commit auf <code>tracker-data</code>.</li>
+   </ul>
+  </div>
+  <div class="card"><h2>Daten</h2>
+   <p class="muted" style="margin-top:0">Aufbau: Gewerk → Bereich → Teilaufgabe. Fortschritt eines Bereichs = Mittel seiner Teilaufgaben, gewichtet nach Aufwand (klein = 1, mittel = 2, groß = 3). Gewerke und Gesamt genauso. „Must-Fortschritt“ zählt nur Must-Teilaufgaben und ist die ehrlichere Zahl für den Release.</p>
+   <div class="row-actions ro-hide"><button class="btn sm" id="bExport">JSON exportieren</button><label class="btn sm">JSON importieren<input type="file" id="fImport" accept=".json" class="hide"></label><button class="btn sm x pub-hide" id="bReset">Auf Startdaten zurücksetzen</button></div>
+   <div class="note" id="metaNote"></div>
+  </div>
+ </section>
+</main>
+<footer>Tracker-Version <span id="ftVer"></span> · Daten liegen im Repo auf dem Branch <code id="ftBranch">tracker-data</code> (nie nach main mergen). Jede Änderung ist ein Commit mit Name und Zeit.</footer>
+
+<dialog id="dAsk"><form method="dialog" class="dlg" id="askForm"><h3 id="askT"></h3><div id="askBody"></div>
+ <div class="acts"><button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn pri" value="ok" id="askOk">OK</button></div></form></dialog>
+<dialog id="dSet"><form method="dialog" class="dlg" id="setForm">
+ <h3>Einstellungen</h3>
+ <label>Wer bist du?</label><select id="sUser"></select>
+ <label>GitHub-Token (bleibt nur in diesem Browser)</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_… oder ghp_…">
+ <div class="hint">Mit dem Token liest und schreibt der Tracker die Daten im Repo, damit alle denselben Stand sehen. Er bleibt nur in diesem Browser. Nie in Dateien, Chats oder Screenshots.</div>
+ <label>Repo (owner/name)</label><input id="sRepo">
+ <label>Daten-Branch</label><input id="sBranch">
+ <label>Pfad der Datendatei</label><input id="sPath">
+ <label>Automatisch neu laden alle … Sekunden (0 = aus)</label><input id="sPoll" type="number" min="0" step="1">
+ <div class="acts">
+  <button class="btn" value="cancel">Abbrechen</button>
+  <button class="btn" id="sTest" value="test" type="button">Verbindung testen</button>
+  <button class="btn pri" value="save" id="sSave">Speichern</button>
+ </div>
+ <div class="hint" id="sMsg"></div>
+</form></dialog>
+
+<script>
+const SEED_AREAS=[];
+const SEED_MILESTONES=[];
+</script>
+<script>
+"use strict";
+// ---------- Basics ----------
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return d+"."+m+"."+(y||"").slice(2)};
+const wd=iso=>["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(iso+"T12:00:00").getDay()];
+const daysTo=iso=>Math.round((new Date(iso+"T12:00:00")-new Date(todayISO()+"T12:00:00"))/864e5);
+const PRIO={M:"Must",S:"Should",C:"Could"}, WLAB={1:"klein",2:"mittel",3:"groß"}, LANES={game:"Game",studio:"Studio",orga:"Orga"};
+const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui"};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsJSON=k=>{try{return JSON.parse(lsGet(k)||"null")||{}}catch(e){return {}}};
+
+const DEFAULT_PEOPLE=[
+ {k:"J",n:"Joshua",c:"#c8862b"},{k:"S",n:"Sebastian",c:"#2f6f68"},{k:"M",n:"Matthias",c:"#5b6fb5"},
+ {k:"A",n:"Game-Agent",c:"#7d7668"},{k:"B",n:"Studio-Agent",c:"#a0708a"},{k:"",n:"offen",c:"#b8b1a2"}];
+
+function buildSeed(){
+ const areas=SEED_AREAS.map((a,ai)=>({id:"a"+(ai+1),t:a.t,lane:a.lane,tasks:a.tasks.map((t,ti)=>({
+  id:"a"+(ai+1)+"t"+(ti+1),t:t.t,d:t.d||"",subs:t.subs.map((s,si)=>({
+   id:"a"+(ai+1)+"t"+(ti+1)+"s"+(si+1),t:s[0],p:s[1],w:s[2],o:s[3],prio:s[4]||t.prio||"M",iss:s[5]||"",due:s[6]||"",blk:(s[7]||"").includes("B"),note:s[8]||""}))}))}));
+ const milestones=SEED_MILESTONES.map((m,i)=>({id:"m"+(i+1),t:m[0],d:m[1],done:false}));
+ const d={schema:3,meta:{title:"WOLLHORN",release:"2026-12-28",created:todayISO(),
+  note:"Startwerte geschätzt von Claude nach Repo-Stand 03.12.2026 abends (Commit 0c130a0): gemergte PRs, offene Issues, STATUS.md, RELEASE_PLAN_V2, GDD. Code im Repo heißt nicht automatisch fertig im Spiel – bitte im Team prüfen und korrigieren."},
+  people:DEFAULT_PEOPLE,areas,milestones,history:[],log:[{at:new Date().toISOString(),by:"Claude",m:"Startdaten angelegt"}]};
+ snapshot(d); return d;
+}
+
+// ---------- Progress math ----------
+function aggSubs(subs){let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
+ return{W,pct:W?P/W:0,done:W?dW/W*100:0,wip:W?wW/W*100:0,n:subs.length}}
+const allSubs=d=>d.areas.flatMap(a=>a.tasks.flatMap(t=>t.subs));
+function snapshot(d){const all=aggSubs(allSubs(d)).pct,must=aggSubs(allSubs(d).filter(s=>s.prio==="M")).pct;
+ const day=todayISO();const h=d.history||(d.history=[]);const last=h[h.length-1];
+ const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10};
+ if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
+const subStatus=s=>s.p>=100?"done":s.p>0?"wip":"open";
+
+// ---------- State ----------
+const TRACKER_VERSION="1.1.0";
+const PUBLIC_BUILD=true;
+const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, REPO_URL="https://github.com/joshuaschuster30-gif/wollhorn";
+let issues={}, issuesAt=0, newVersion=null;
+let cfg=Object.assign({user:"S",token:"",repo:"joshuaschuster30-gif/wollhorn",branch:"tracker-data",path:"tracker/progress.json",poll:60},lsJSON(LS.cfg));
+let ui=Object.assign({open:{},editSub:null},lsJSON(LS.ui));
+let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null;
+const saveUI=()=>lsSet(LS.ui,JSON.stringify(ui));
+const saveCfg=()=>lsSet(LS.cfg,JSON.stringify(cfg));
+const saveLocal=()=>{if(!VIEW_ONLY)lsSet(LS.data,JSON.stringify(data))};
+const useRemote=()=>!!(cfg.token&&cfg.repo&&cfg.branch&&cfg.path);
+const personName=k=>((data.people||DEFAULT_PEOPLE).find(p=>p.k===k)||{n:k||"offen"}).n;
+const person=k=>(data.people||DEFAULT_PEOPLE).find(p=>p.k===k)||{k,n:k||"offen",c:"#b8b1a2"};
+
+// ---------- Operations (replayed on the latest remote file to merge concurrent edits) ----------
+function findNode(d,id){
+ for(const [ai,a] of d.areas.entries()){if(a.id===id)return{node:a,arr:d.areas,i:ai,kind:"area"};
+  for(const [ti,t] of a.tasks.entries()){if(t.id===id)return{node:t,arr:a.tasks,i:ti,kind:"task",area:a};
+   for(const [si,s] of t.subs.entries())if(s.id===id)return{node:s,arr:t.subs,i:si,kind:"sub",task:t,area:a}}}
+ for(const [mi,m] of (d.milestones||[]).entries())if(m.id===id)return{node:m,arr:d.milestones,i:mi,kind:"ms"};
+ return null}
+function applyOp(d,op){
+ if(op.k==="set"){const f=findNode(d,op.id);if(f)Object.assign(f.node,op.f)}
+ else if(op.k==="add"){let arr;if(op.coll==="areas")arr=d.areas;else if(op.coll==="milestones")arr=(d.milestones||(d.milestones=[]));
+  else{const f=findNode(d,op.parent);if(!f)return;arr=f.node[op.coll]}
+  if(!arr.some(x=>x.id===op.item.id))arr.push(JSON.parse(JSON.stringify(op.item)))}
+ else if(op.k==="del"){const f=findNode(d,op.id);if(f)f.arr.splice(f.i,1)}
+ else if(op.k==="log"){(d.log||(d.log=[])).unshift(op.e);if(d.log.length>300)d.log.length=300}
+}
+function commit(ops,msg){
+ ops=[].concat(ops);const e={at:new Date().toISOString(),by:personName(cfg.user),m:msg};ops.push({k:"log",e});
+ for(const op of ops)applyOp(data,op);
+ data.meta.updated=e.at;data.meta.updatedBy=e.by;snapshot(data);saveLocal();saveUI();
+ if(useRemote()&&remoteOK){pending.push(...ops);clearTimeout(saveT);saveT=setTimeout(sync,1200)}
+ render();
+}
+
+// ---------- GitHub REST (contents API on the data branch) ----------
+const api=(p,o={})=>fetch("https://api.github.com/repos/"+cfg.repo+p,Object.assign({cache:"no-store"},o,{headers:Object.assign({
+ "Accept":"application/vnd.github+json","Authorization":"Bearer "+cfg.token.trim(),"X-GitHub-Api-Version":"2022-11-28"},o.headers||{})}));
+const b64e=s=>{const b=new TextEncoder().encode(s);let r="";for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(r)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")),c=>c.charCodeAt(0)));
+const encPath=p=>p.split("/").map(encodeURIComponent).join("/");
+async function ghGet(){
+ const r=await api("/contents/"+encPath(cfg.path)+"?ref="+encodeURIComponent(cfg.branch)+"&_="+Date.now());
+ if(r.status===404)return{missing:true};
+ if(r.status===401)throw new Error("Token ungültig oder abgelaufen (401) – unter Einstellungen einen neuen eintragen");
+ if(!r.ok)throw new Error("GitHub "+r.status+": "+(await r.text()).slice(0,160));
+ const j=await r.json();let txt;
+ if(j.content)txt=b64d(j.content);
+ else{const r2=await api("/git/blobs/"+j.sha);const j2=await r2.json();txt=b64d(j2.content)}
+ return{data:JSON.parse(txt),sha:j.sha}}
+async function ghPut(d,curSha,msg){
+ const body={message:msg,content:b64e(JSON.stringify(d,null,1)),branch:cfg.branch};if(curSha)body.sha=curSha;
+ const r=await api("/contents/"+encPath(cfg.path),{method:"PUT",body:JSON.stringify(body)});
+ if(r.status===409||r.status===422&&curSha)return{conflict:true,status:r.status};
+ if(!r.ok)throw new Error("GitHub "+r.status+": "+(await r.text()).slice(0,200));
+ const j=await r.json();return{sha:j.content.sha}}
+async function ensureBranch(){
+ let r=await api("/git/ref/heads/"+encodeURIComponent(cfg.branch));if(r.ok)return;
+ if(r.status!==404)throw new Error("Branch-Prüfung "+r.status);
+ const rr=await api("");if(!rr.ok)throw new Error("Repo nicht erreichbar ("+rr.status+")");const repo=await rr.json();
+ r=await api("/git/ref/heads/"+encodeURIComponent(repo.default_branch));if(!r.ok)throw new Error("Standard-Branch nicht lesbar");
+ const base=(await r.json()).object.sha;
+ r=await api("/git/refs",{method:"POST",body:JSON.stringify({ref:"refs/heads/"+cfg.branch,sha:base})});
+ if(!r.ok)throw new Error("Branch anlegen fehlgeschlagen ("+r.status+")")}
+
+async function loadRemote(initial){
+ if(!useRemote())return;
+ setPill("lädt …","");
+ try{
+  const g=await ghGet();
+  if(g.missing&&PUBLIC_BUILD){remoteOK=false;setPill("Datei fehlt","err");showBanner(`Keine Daten gefunden unter <code>${esc(cfg.repo)}</code>, Branch <code>${esc(cfg.branch)}</code>, Datei <code>${esc(cfg.path)}</code>. Bitte unter Einstellungen prüfen.`,"err");return}
+  if(g.missing){remoteOK=false;showBanner(`Auf GitHub gibt es die Datendatei noch nicht (<code>${esc(cfg.branch)}:${esc(cfg.path)}</code>). <button class="btn sm pri" id="bCreate">Jetzt mit dem aktuellen Stand anlegen</button>`,"");
+   const b=$("#bCreate");if(b)b.onclick=createRemote;setPill("Datei fehlt","warn");return}
+  if(!g.data||g.data.schema!==3){remoteOK=false;setPill("anderes Format","err");showBanner("Die Datendatei auf GitHub hat ein unbekanntes Format. Bitte exportieren und prüfen.","err");return}
+  remoteOK=true;lastErr="";if(PUBLIC_BUILD)document.body.classList.remove("view");
+  if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); render(); }
+  showBanner("");setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");loadIssues();
+ }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben vorerst lokal.","err")}
+}
+async function loadIssues(force){
+ if(!useRemote()||!remoteOK)return;if(!force&&Date.now()-issuesAt<300000)return;
+ try{const map={};for(let pg=1;pg<=10;pg++){const r=await api("/issues?state=all&per_page=100&page="+pg);if(!r.ok)break;const j=await r.json();
+   for(const it of j)map[String(it.number)]={state:it.state,title:it.title,pr:!!it.pull_request};if(j.length<100)break}
+  issues=map;issuesAt=Date.now();render()}catch(e){}
+ try{const r=await api("/contents/tools/tracker/version.txt?ref=main&_="+Date.now());if(r.ok){const j=await r.json();const v=b64d(j.content).trim();const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return (p[i]||0)-(q[i]||0)}return 0};newVersion=(v&&cmp(v,TRACKER_VERSION)>0)?v:null;render()}}catch(e){}
+}
+async function createRemote(){
+ try{setPill("legt an …","");await ensureBranch();snapshot(data);
+  const r=await ghPut(data,null,"tracker: create progress data ("+personName(cfg.user)+")");
+  if(r.conflict){await loadRemote();return}
+  sha=r.sha;remoteOK=true;showBanner("");setPill("synchron","ok");render()}
+ catch(e){showBanner("Anlegen fehlgeschlagen: "+esc(e.message),"err");setPill("Fehler","err")}}
+async function sync(){
+ if(syncing||!pending.length||!useRemote())return;syncing=true;setPill("speichert …","");
+ const ops=pending.slice();
+ try{
+  for(let attempt=0;attempt<4;attempt++){
+   const g=await ghGet();if(g.missing)throw new Error("Datendatei fehlt");
+   const merged=g.data;for(const op of ops)applyOp(merged,op);
+   merged.meta.updated=new Date().toISOString();merged.meta.updatedBy=personName(cfg.user);snapshot(merged);
+   const msgs=ops.filter(o=>o.k==="log").map(o=>o.e.m);
+   const msg="tracker: "+(msgs[0]||"update").slice(0,60)+(msgs.length>1?" (+"+(msgs.length-1)+")":"")+" ["+personName(cfg.user)+"]";
+   const r=await ghPut(merged,g.sha,msg);
+   if(r.conflict){await new Promise(res=>setTimeout(res,400+attempt*600));continue}
+   sha=r.sha;pending.splice(0,ops.length);
+   const extra=pending.slice();data=merged;for(const op of extra)applyOp(data,op);
+   normalize();saveLocal();render();setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");showBanner("");
+   syncing=false;if(pending.length)sync();return}
+  throw new Error("Konflikt nach mehreren Versuchen")
+ }catch(e){setPill("nicht gespeichert","err");showBanner("Speichern auf GitHub fehlgeschlagen: "+esc(e.message)+" – Änderungen sind lokal gesichert, neuer Versuch in 30 s.","err");setTimeout(sync,30000)}
+ syncing=false}
+function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setInterval(()=>{if(!syncing&&!pending.length&&!document.hidden)loadRemote()},Math.max(15,+cfg.poll)*1000)}
+
+// ---------- Rendering ----------
+function setPill(t,c){const p=$("#syncPill");p.textContent=t;p.className="pill "+(c||"")}
+function showBanner(h,c){$("#banner").innerHTML=h?`<div class="banner ${c||""}">${h}</div>`:""}
+function normalize(){data.people=data.people||DEFAULT_PEOPLE;data.milestones=data.milestones||[];data.log=data.log||[];data.history=data.history||[];data.meta=data.meta||{};
+ for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){s.p=Math.max(0,Math.min(100,+s.p||0));s.w=+s.w||1;s.prio=s.prio||"M"}}
+
+function donut(pct,label,color,sub){const r=42,c=2*Math.PI*r,v=Math.max(0,Math.min(100,pct));
+ return `<div class="donut"><svg width="112" height="112" viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#e8e2d4" stroke-width="13"/>
+ <circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 56 56)"/>
+ <text x="56" y="61" text-anchor="middle" font-size="21" font-weight="700" fill="#23211d">${Math.round(v)}%</text></svg><div><b style="color:var(--ink)">${label}</b></div><div>${sub||""}</div></div>`}
+function bar(a,cls){return `<div class="bar ${cls||""}"><i class="d" style="width:${a.done}%"></i><i class="w" style="width:${a.wip}%"></i></div>`}
+function whoBadge(k){const p=person(k);return `<span class="who" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
+
+function burnChart(){
+ const h=data.history||[];const rel=data.meta.release||"2026-12-28";
+ const start=h.length?h[0].d:todayISO();
+ const W=520,H=190,L=34,R=10,T=10,B=26;
+ const t0=new Date(start+"T12:00:00").getTime(),t1=Math.max(new Date(rel+"T12:00:00").getTime(),t0+864e5*7);
+ const x=d=>L+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(W-L-R),y=v=>T+(100-v)/100*(H-T-B);
+ let g="";for(const v of[0,25,50,75,100])g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#ece6da"/><text x="${L-6}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="#8a8476">${v}</text>`;
+ const tx=x(todayISO());g+=`<line x1="${tx}" x2="${tx}" y1="${T}" y2="${H-B}" stroke="#c8862b" stroke-dasharray="3 3"/><text x="${tx}" y="${H-8}" font-size="10" text-anchor="middle" fill="#c8862b">heute</text>`;
+ g+=`<text x="${W-R}" y="${H-8}" font-size="10" text-anchor="end" fill="#8a8476">Release ${fmtD(rel)}</text>${start!==todayISO()?`<text x="${L}" y="${H-8}" font-size="10" fill="#8a8476">${fmtD(start)}</text>`:""}`;
+ if(h.length){const st=h[0];g+=`<line x1="${x(st.d)}" y1="${y(st.must)}" x2="${x(rel)}" y2="${y(100)}" stroke="#2f6f68" stroke-opacity=".35" stroke-dasharray="5 4"/>`}
+ const line=(k,col)=>{if(!h.length)return"";const pts=h.map(e=>x(e.d)+","+y(e[k])).join(" ");return `<polyline fill="none" stroke="${col}" stroke-width="2.4" points="${pts}"/>`+h.map(e=>`<circle cx="${x(e.d)}" cy="${y(e[k])}" r="2.8" fill="${col}"><title>${fmtD(e.d)}: ${e[k]} %</title></circle>`).join("")};
+ g+=line("all","#c8862b")+line("must","#2f6f68");
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}</svg><div class="legend"><span><b style="background:#2f6f68"></b>Must</span><span><b style="background:#c8862b"></b>Gesamt</span><span class="muted">gestrichelt: nötiges Tempo bis Release (Must)</span></div>`}
+
+function matches(s,t,a){
+ const q=$("#fQ").value.trim().toLowerCase(),fa=$("#fArea").value,fw=$("#fWho").value,fp=$("#fPrio").value,fs=$("#fStat").value,fb=$("#fBlk").checked;
+ if(fa&&a.id!==fa)return false;if($("#fWho").selectedIndex>0&&(s.o||"")!==fw)return false;
+ if(fp&&s.prio!==fp)return false;if(fb&&!s.blk)return false;
+ const st=subStatus(s);if(fs==="open"&&st!=="open"||fs==="wip"&&st!=="wip"||fs==="done"&&st!=="done"||fs==="notdone"&&st==="done")return false;
+ if(q){const hay=(s.t+" "+s.note+" "+t.t+" "+a.t+" #"+s.iss).toLowerCase();if(!hay.includes(q))return false}
+ return true}
+const filterActive=()=>!!($("#fQ").value.trim()||$("#fArea").value||$("#fWho").selectedIndex>0||$("#fPrio").value||$("#fStat").value||$("#fBlk").checked);
+
+function render(){
+ if(!data)return;
+ const subs=allSubs(data),all=aggSubs(subs),must=aggSubs(subs.filter(s=>s.prio==="M")),should=aggSubs(subs.filter(s=>s.prio==="S")),could=aggSubs(subs.filter(s=>s.prio==="C"));
+ const rel=data.meta.release||"2026-12-28",dl=daysTo(rel);
+ const nDone=subs.filter(s=>s.p>=100).length,nWip=subs.filter(s=>s.p>0&&s.p<100).length,nOpen=subs.filter(s=>!s.p).length;
+ const blk=subs.filter(s=>s.blk),blkOpen=blk.filter(s=>s.p<100);
+ const late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0);
+ $("#hSub").textContent=(data.meta.updated?"zuletzt geändert "+new Date(data.meta.updated).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" von "+(data.meta.updatedBy||"?"):"")+(VIEW_ONLY?"":" · du bist "+personName(cfg.user));
+ // Tempo: Must-Punkte pro Tag seit Beginn vs. nötig
+ const h=data.history;let pace="";
+ if(h.length>1){const f=h[0],l=h[h.length-1],dd=Math.max(1,daysTo(l.d)-daysTo(f.d));const per=(l.must-f.must)/dd;const need=dl>0?(100-l.must)/dl:Infinity;pace=`Tempo ${per.toFixed(1)} %/Tag, nötig ${isFinite(need)?need.toFixed(1):"–"} %/Tag`}
+ else pace=dl>0?`nötig ${((100-must.pct)/dl).toFixed(1)} Must-%/Tag bis Release`:"";
+ $("#kpis").innerHTML=`
+  <div class="card kpi"><div class="l">Must-Fortschritt</div><div class="v" style="color:var(--must)">${must.pct.toFixed(0)} %</div><div class="s">${pace}</div></div>
+  <div class="card kpi"><div class="l">Gesamt</div><div class="v">${all.pct.toFixed(0)} %</div><div class="s">${nDone} fertig · ${nWip} in Arbeit · ${nOpen} offen</div></div>
+  <div class="card kpi"><div class="l">Bis Release</div><div class="v">${dl>=0?dl:"–"} <span style="font-size:15px">Tage</span></div><div class="s">${wd(rel)} ${fmtD(rel)} · Inhaltsstopp ${(()=>{const m=(data.milestones||[]).find(m=>/inhaltsstopp/i.test(m.t));return m?fmtD(m.d)+" ("+daysTo(m.d)+" T)":"–"})()}</div></div>
+  <div class="card kpi"><div class="l">Release-Blocker offen</div><div class="v" style="color:${blkOpen.length?"var(--bad)":"var(--done)"}">${blkOpen.length}</div><div class="s">von ${blk.length} markierten</div></div>
+  <div class="card kpi"><div class="l">Überfällig</div><div class="v" style="color:${late.length?"var(--bad)":"var(--ink)"}">${late.length}</div><div class="s">Teilaufgaben mit Termin</div></div>`;
+ $("#donuts").innerHTML=donut(must.pct,"Must","#2f6f68",must.n+" Teilaufgaben")+donut(should.pct,"Should","#8a6fb0",should.n+" Teilaufgaben")+donut(could.pct,"Could","#9a9384",could.n+" Teilaufgaben");
+ $("#areaBars").innerHTML=data.areas.map(a=>{const g=aggSubs(a.tasks.flatMap(t=>t.subs));const op=!!(ui.bars||{})[a.id];
+  return `<div class="arearow grp" data-bars="${a.id}"><div class="an" title="${esc(a.t)}"><svg class="chev ${op?"rot":""}" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> ${esc(a.t)}</div>${bar(g)}<div class="pct">${g.pct.toFixed(0)}%</div></div>`+
+  (op?a.tasks.map(t=>{const h=aggSubs(t.subs);return `<div class="arearow subrow" data-goto="${a.id}" data-gotask="${t.id}"><div class="an" title="${esc(t.t)}">${esc(t.t)}</div>${bar(h,"thin")}<div class="pct">${h.pct.toFixed(0)}%</div></div>`}).join(""):"")}).join("");
+ $("#burn").innerHTML=burnChart();
+ // Meilensteine
+ const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
+ $("#ms").innerHTML=ms.map((m,i)=>{const dt=daysTo(m.d);const cls=(m.done||dt<0)?"past":i===nextI?"next":"";
+  return `<div class="msi ${cls}"><span class="dd">${wd(m.d)} ${fmtD(m.d)}</span><span class="tt view-only">${m.done?"✓ ":""}${esc(m.t)}</span>
+  <span class="cnt view-only">${m.done?"erledigt":dt===0?"heute":dt>0?"in "+dt+" T":"vor "+(-dt)+" T"}</span>
+  <span class="edit-only" style="grid-column:1/-1"><input class="ed" data-ms="${m.id}" data-f="t" value="${esc(m.t)}"> <input class="ed d" type="date" data-ms="${m.id}" data-f="d" value="${m.d}"> <label class="cnt"><input type="checkbox" data-ms="${m.id}" data-f="done" ${m.done?"checked":""}> erledigt</label> <button class="btn sm x" data-act="delMs" data-id="${m.id}">löschen</button></span></div>`}).join("")||`<div class="muted">keine</div>`;
+ // Personen
+ const ppl=(data.people||DEFAULT_PEOPLE);const rows=ppl.map(p=>{const ss=subs.filter(s=>(s.o||"")===p.k);const rem=ss.reduce((x,s)=>x+(+s.w||1)*(100-s.p)/100,0);return{p,ss,rem,open:ss.filter(s=>s.p<100).length}}).filter(r=>r.ss.length);
+ const mx=Math.max(1,...rows.map(r=>r.rem));
+ $("#people").innerHTML=rows.map(r=>`<div class="prow"><span>${whoBadge(r.p.k)} ${esc(r.p.n)}</span><div class="bar"><i style="width:${r.rem/mx*100}%;background:${r.p.c}"></i></div><span class="cnt">${r.open} offen</span></div>`).join("")+`<div class="note">Balken = verbleibender Aufwand (klein/mittel/groß gewichtet). Agenten-Zeilen zeigen, was die Claude-Projekte laut Plan erledigen.</div>`;
+ // Fällig
+ const soon=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs)if(s.due&&s.p<100&&daysTo(s.due)<=7)soon.push({a,t,s});
+ soon.sort((x,y)=>x.s.due.localeCompare(y.s.due));
+ $("#dueSoon").innerHTML=soon.map(({a,t,s})=>`<div><span class="due ${daysTo(s.due)<0?"late":""}">${wd(s.due)} ${fmtD(s.due)}</span> ${whoBadge(s.o)} ${esc(s.t)} <span class="muted">· ${esc(a.t)} / ${esc(t.t)}</span> <span class="pv">${s.p}%</span></div>`).join("")||`<div class="muted">nichts fällig</div>`;
+ // Filter-Optionen
+ const fa=$("#fArea"),cur=fa.value;fa.innerHTML=`<option value="">Alle Gewerke</option>`+data.areas.map(a=>`<option value="${a.id}">${esc(a.t)}</option>`).join("");fa.value=cur;
+ const fw=$("#fWho"),cw=fw.selectedIndex>0?fw.value:null;fw.innerHTML=`<option value="__all">Alle Personen</option>`+ppl.map(p=>`<option value="${esc(p.k)}">${esc(p.n)}</option>`).join("");if(cw!==null)fw.value=cw;
+ renderList();
+ // Log
+ $("#log").innerHTML=(data.log||[]).slice(0,80).map(e=>`<div><span class="when">${new Date(e.at).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span> · <b>${esc(e.by)}</b>: ${esc(e.m)}</div>`).join("");
+ $("#metaNote").textContent=data.meta.note||"";
+ const hs=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){const x=issues[s.iss];if(x&&x.state==="closed"&&!x.pr&&s.p<100)hs.push({a,t,s,x})}
+ $("#hintCard").classList.toggle("hide",!hs.length&&!newVersion);
+ $("#hints").innerHTML=(newVersion?`<div><b>Neue Tracker-Version ${esc(newVersion)}</b> im Repo (du nutzt ${TRACKER_VERSION}). Datei <code>tools/tracker/index.html</code> neu laden – deine Daten bleiben.</div>`:"")+
+  hs.map(({a,t,s,x})=>`<div>Issue <b>#${esc(s.iss)}</b> ist geschlossen, „${esc(s.t)}“ steht auf ${s.p} %. <span class="muted">${esc(a.t)} / ${esc(t.t)}</span> <button class="btn sm" data-act="setP" data-id="${s.id}" data-v="100">auf 100 %</button></div>`).join("");
+ $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
+}
+
+function subRow(a,t,s){
+ const st=subStatus(s),editing=ui.editSub===s.id;
+ const dueCls=s.due&&s.p<100&&daysTo(s.due)<0?"late":"";
+ const isx=issues[s.iss];const issLink=s.iss?`<a class="iss ${isx?(isx.state==="closed"?"iss-c":"iss-o"):""}" href="https://github.com/${esc(cfg.repo)}/issues/${encodeURIComponent(s.iss)}" target="_blank" rel="noopener" title="${isx?esc((isx.pr?"Pull Request ":"Issue ")+(isx.state==="closed"?(isx.pr?"abgeschlossen: ":"geschlossen: "):"offen: ")+isx.title):"auf GitHub"}">${isx&&isx.pr?"PR ":""}#${esc(s.iss)}${isx?(isx.state==="closed"?" ✓":" ●"):""}</a>`:"";
+ return `<tr data-sub="${s.id}">
+ <td class="c-t"><div class="sub-t">${st==="done"?'<span style="color:var(--done)">✓</span>':""}<span>${esc(s.t)}</span>${s.blk?'<span class="badge blk" title="Release-Blocker">Blocker</span>':""}${issLink}${s.due?`<span class="due ${dueCls}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:""}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:""}
+  ${s.upd?`<div class="note">geändert ${new Date(s.upd.at).toLocaleDateString("de-DE")} von ${esc(s.upd.by)}</div>`:""}
+  <div class="edit-only">${editing?subEditor(s):`<div class="row-actions"><div class="seg">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</div><button class="btn sm" data-act="editSub" data-id="${s.id}">Details</button></div>`}</div></td>
+ <td class="c-pr"><span class="badge p${s.prio}" title="${PRIO[s.prio]}">${s.prio}</span> <span class="cnt" title="Aufwand">${WLAB[s.w]||s.w}</span></td>
+ <td class="c-o">${whoBadge(s.o)}</td>
+ <td class="c-p"><div class="pcell"><div class="bar mini"><i style="width:${s.p}%;background:${st==="done"?"var(--done)":"var(--wip)"}"></i></div><span class="pv">${s.p}%</span></div></td></tr>`}
+function subEditor(s){
+ const ppl=data.people||DEFAULT_PEOPLE;
+ return `<div class="sub-edit">
+  <label style="grid-column:1/-1">Titel<input class="ed t" data-id="${s.id}" data-f="t" value="${esc(s.t)}"></label>
+  <label>Fortschritt %<input class="ed i" type="number" min="0" max="100" step="5" data-id="${s.id}" data-f="p" value="${s.p}"></label>
+  <label>Person<select class="ed s" data-id="${s.id}" data-f="o">${ppl.map(p=>`<option value="${esc(p.k)}" ${p.k===(s.o||"")?"selected":""}>${esc(p.n)}</option>`).join("")}</select></label>
+  <label>Priorität<select class="ed s" data-id="${s.id}" data-f="prio">${Object.entries(PRIO).map(([k,v])=>`<option value="${k}" ${k===s.prio?"selected":""}>${v}</option>`).join("")}</select></label>
+  <label>Aufwand<select class="ed s" data-id="${s.id}" data-f="w">${[1,2,3].map(v=>`<option value="${v}" ${+s.w===v?"selected":""}>${WLAB[v]}</option>`).join("")}</select></label>
+  <label>Issue-Nr.<input class="ed i" data-id="${s.id}" data-f="iss" value="${esc(s.iss)}"></label>
+  <label>fällig<input class="ed d" type="date" data-id="${s.id}" data-f="due" value="${esc(s.due)}"></label>
+  <label>Release-Blocker<input type="checkbox" data-id="${s.id}" data-f="blk" ${s.blk?"checked":""}></label>
+  <label style="grid-column:1/-1">Notiz<input class="ed n" data-id="${s.id}" data-f="note" value="${esc(s.note)}"></label>
+  <div class="row-actions" style="grid-column:1/-1"><button class="btn sm pri" data-act="closeEd">Fertig</button><button class="btn sm x" data-act="delSub" data-id="${s.id}">Teilaufgabe löschen</button></div></div>`}
+
+function renderList(){
+ const fAct=filterActive();let shown=0,total=0;
+ const html=data.areas.map(a=>{
+  const tasks=a.tasks.map(t=>{const subs=t.subs.filter(s=>{total++;return matches(s,t,a)});shown+=subs.length;
+   if(fAct&&!subs.length)return"";const g=aggSubs(t.subs);const open=fAct||ui.open[t.id];
+   return `<div class="task ${open?"open":""}" data-task="${t.id}" id="task-${t.id}"><div class="thead" data-toggle="${t.id}"><svg class="chev" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <span class="t">${esc(t.t)} <span class="cnt">${t.subs.filter(s=>s.p>=100).length}/${t.subs.length} fertig</span></span>${bar(g)}<span class="pct" style="width:40px">${g.pct.toFixed(0)}%</span></div>
+    <div class="tbody">${t.d?`<div class="note">${esc(t.d)}</div>`:""}
+    <div class="edit-only row-actions"><input class="ed t" style="flex:1" data-task-t="${t.id}" value="${esc(t.t)}"><button class="btn sm x" data-act="delTask" data-id="${t.id}">Bereich löschen</button></div>
+    <table>${subs.map(s=>subRow(a,t,s)).join("")}</table>
+    <div class="edit-only row-actions"><button class="btn sm" data-act="addSub" data-id="${t.id}">+ Teilaufgabe</button></div></div></div>`}).join("");
+  if(fAct&&!tasks)return"";const g=aggSubs(a.tasks.flatMap(t=>t.subs));const open=fAct||ui.open[a.id];
+  return `<div class="card area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}"><svg class="chev" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+   <span class="t">${esc(a.t)} <span class="cnt">${a.tasks.length} Bereiche · ${a.tasks.reduce((n,t)=>n+t.subs.filter(s=>s.p>=100).length,0)}/${a.tasks.reduce((n,t)=>n+t.subs.length,0)} fertig</span></span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pct" style="width:44px">${g.pct.toFixed(0)}%</span></div>
+   <div class="abody"><div class="edit-only row-actions" style="padding:8px 14px 0"><input class="ed t" style="flex:1" data-area-t="${a.id}" value="${esc(a.t)}"><select class="ed s" data-area-lane="${a.id}">${Object.entries(LANES).map(([k,v])=>`<option value="${k}" ${a.lane===k?"selected":""}>${v}</option>`).join("")}</select><button class="btn sm x" data-act="delArea" data-id="${a.id}">Gewerk löschen</button></div>
+   ${tasks}<div class="edit-only row-actions" style="padding:8px 14px"><button class="btn sm" data-act="addTask" data-id="${a.id}">+ Bereich</button></div></div></div>`}).join("");
+ $("#list").innerHTML=html||`<div class="card muted">Keine Treffer.</div>`;
+ $("#fCount").textContent=fAct?shown+" von "+total+" Teilaufgaben":total+" Teilaufgaben";
+}
+
+// ---------- Dialogs (prompt/confirm are blocked in sandboxed frames) ----------
+function ask(title,fields,okLabel){return new Promise(res=>{const d=$("#dAsk");$("#askT").textContent=title;$("#askOk").textContent=okLabel||"OK";
+ $("#askBody").innerHTML=(fields||[]).map((f,i)=>f.text?`<p>${esc(f.text)}</p>`:`<label>${esc(f.label)}</label><input id="askF${i}" type="${f.type||"text"}" value="${esc(f.value||"")}" ${f.required?"required":""}>`).join("");
+ const done=()=>{d.removeEventListener("close",done);if(d.returnValue!=="ok")return res(null);res((fields||[]).map((f,i)=>f.text?null:$("#askF"+i).value.trim()))};
+ d.returnValue="";d.addEventListener("close",done);d.showModal();const first=$("#askF0");if(first)first.focus()})}
+const confirmBox=async(text,okLabel)=>!!(await ask("Bitte bestätigen",[{text}],okLabel||"Ja"));
+
+// ---------- Events ----------
+document.addEventListener("click",async e=>{
+ const tg=e.target.closest("[data-toggle]");if(tg&&!e.target.closest("input,select,button,a")){const id=tg.dataset.toggle;ui.open[id]=!ui.open[id];saveUI();tg.parentElement.classList.toggle("open");return}
+ const bt=e.target.closest("[data-bars]");if(bt){ui.bars=ui.bars||{};ui.bars[bt.dataset.bars]=!ui.bars[bt.dataset.bars];saveUI();render();return}
+ const go=e.target.closest("[data-goto]");if(go){const id=go.dataset.goto,tid=go.dataset.gotask;ui.open[id]=true;if(tid)ui.open[tid]=true;saveUI();renderList();const el=$(tid?"#task-"+tid:"#area-"+id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
+ const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id;
+ const f=id?findNode(data,id):null;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
+ switch(act){
+  case"setP":{if(!f)return;const v=+b.dataset.v;if(f.node.p===v)return;commit({k:"set",id,f:{p:v,upd:stamp}},`${f.node.t}: ${f.node.p} → ${v} %`);break}
+  case"editSub":ui.editSub=id;renderList();break;
+  case"closeEd":ui.editSub=null;renderList();break;
+  case"delSub":if(await confirmBox("Teilaufgabe „"+f.node.t+"“ löschen?","Löschen"))commit({k:"del",id},"gelöscht: "+f.node.t);break;
+  case"delTask":if(await confirmBox("Bereich „"+f.node.t+"“ mit allen Teilaufgaben löschen?","Löschen"))commit({k:"del",id},"Bereich gelöscht: "+f.node.t);break;
+  case"delArea":if(await confirmBox("Gewerk „"+f.node.t+"“ mit allem Inhalt löschen?","Löschen"))commit({k:"del",id},"Gewerk gelöscht: "+f.node.t);break;
+  case"addSub":{const r=await ask("Neue Teilaufgabe",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,p:0,w:1,o:"",prio:"M",iss:"",due:"",blk:false,note:"",upd:stamp};ui.open[id]=true;ui.editSub=item.id;commit({k:"add",parent:id,coll:"subs",item},"neu: "+t);break}
+  case"addTask":{const r=await ask("Neuer Bereich",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,d:"",subs:[]};ui.open[id]=true;ui.open[item.id]=true;commit({k:"add",parent:id,coll:"tasks",item},"neuer Bereich: "+t);break}
+  case"addArea":{const r=await ask("Neues Gewerk",[{label:"Titel",required:true}]);const t=r&&r[0];if(!t)return;const item={id:uid(),t,lane:"game",tasks:[]};ui.open[item.id]=true;commit({k:"add",coll:"areas",item},"neues Gewerk: "+t);break}
+  case"addMs":{const r=await ask("Neuer Meilenstein",[{label:"Titel",required:true},{label:"Datum",type:"date",value:todayISO(),required:true}]);if(!r)return;const[t,d]=r;if(!t||!/^\d{4}-\d{2}-\d{2}$/.test(d||""))return;commit({k:"add",coll:"milestones",item:{id:uid(),t,d,done:false}},"Meilenstein: "+t);break}
+  case"delMs":if(await confirmBox("Meilenstein „"+f.node.t+"“ löschen?","Löschen"))commit({k:"del",id},"Meilenstein gelöscht: "+f.node.t);break;
+ }
+});
+document.addEventListener("change",e=>{
+ const el=e.target;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
+ if(el.dataset.id&&el.dataset.f){const f=findNode(data,el.dataset.id);if(!f)return;const k=el.dataset.f;let v=el.type==="checkbox"?el.checked:el.value;
+  if(k==="p")v=Math.max(0,Math.min(100,Math.round(+v||0)));if(k==="w")v=+v;if(k==="iss")v=String(v).replace(/^#/,"").trim();
+  if(f.node[k]===v)return;const old=f.node[k];commit({k:"set",id:el.dataset.id,f:{[k]:v,upd:stamp}},`${f.node.t}: ${k==="p"?old+" → "+v+" %":k==="o"?"Person → "+personName(v):k+" geändert"}`);return}
+ if(el.dataset.ms){const f=findNode(data,el.dataset.ms);const k=el.dataset.f;const v=el.type==="checkbox"?el.checked:el.value;commit({k:"set",id:el.dataset.ms,f:{[k]:v}},"Meilenstein "+f.node.t+" geändert");return}
+ if(el.dataset.taskT){const f=findNode(data,el.dataset.taskT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Bereich umbenannt: "+el.value);return}
+ if(el.dataset.areaT){const f=findNode(data,el.dataset.areaT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Gewerk umbenannt: "+el.value);return}
+ if(el.dataset.areaLane){commit({k:"set",id:el.dataset.areaLane,f:{lane:el.value}},"Gewerk: Zuständigkeit geändert");return}
+});
+["#fQ","#fArea","#fWho","#fPrio","#fStat","#fBlk"].forEach(s=>$(s).addEventListener(s==="#fQ"?"input":"change",renderList));
+$("#bMine").onclick=()=>{$("#fWho").value=cfg.user;renderList()};
+$("#bReset2").onclick=()=>{$("#fQ").value="";$("#fArea").value="";$("#fWho").selectedIndex=0;$("#fPrio").value="";$("#fStat").value="";$("#fBlk").checked=false;renderList()};
+$("#bOpenAll").onclick=()=>{for(const a of data.areas){ui.open[a.id]=true;for(const t of a.tasks)ui.open[t.id]=true}saveUI();renderList()};
+$("#bCloseAll").onclick=()=>{ui.open={};saveUI();renderList()};
+$("#bEdit").onclick=()=>{document.body.classList.toggle("editing");$("#bEdit").classList.toggle("on");if(!document.body.classList.contains("editing")){ui.editSub=null;renderList()}};
+$("#bSync").onclick=()=>{if(useRemote()){loadRemote();loadIssues(true)}else openSettings()};
+$("#bExport").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="wollhorn-progress-"+todayISO()+".json";a.click()};
+$("#fImport").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!d.areas||d.schema!==3)throw new Error("keine Tracker-Datei in diesem Format");if(!(await confirmBox("Die importierte Datei ersetzt den kompletten Stand"+(useRemote()&&remoteOK?" – auch auf GitHub für alle":"")+". Weiter?","Importieren")))return;
+ data=d;normalize();snapshot(data);saveLocal();render();if(useRemote()&&remoteOK){const r=await ghPut(data,sha,"tracker: import ("+personName(cfg.user)+")");if(r.sha)sha=r.sha;else loadRemote()}}catch(err){showBanner("Import fehlgeschlagen: "+esc(err.message),"err")}e.target.value=""};
+$("#bReset").onclick=async()=>{if(!(await confirmBox("Alles auf die Startdaten zurücksetzen?"+(useRemote()&&remoteOK?" Das überschreibt auch den Stand auf GitHub für alle!":""),"Zurücksetzen")))return;
+ data=buildSeed();saveLocal();render();if(useRemote()&&remoteOK){const r=await ghPut(data,sha,"tracker: reset to seed ("+personName(cfg.user)+")");if(r.sha)sha=r.sha;else loadRemote()}};
+
+// Settings
+function openSettings(){const ppl=(data&&data.people)||DEFAULT_PEOPLE;$("#sUser").innerHTML=ppl.filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
+ $("#sTok").value=cfg.token;$("#sRepo").value=cfg.repo;$("#sBranch").value=cfg.branch;$("#sPath").value=cfg.path;$("#sPoll").value=cfg.poll;$("#sMsg").textContent="";$("#dSet").showModal()}
+function readSettings(){return{user:$("#sUser").value,token:$("#sTok").value.trim(),repo:$("#sRepo").value.trim(),branch:$("#sBranch").value.trim(),path:$("#sPath").value.trim().replace(/^\//,""),poll:+$("#sPoll").value||0}}
+$("#bSet").onclick=openSettings;
+$("#sTest").onclick=async()=>{const old=cfg;cfg=Object.assign({},cfg,readSettings());$("#sMsg").textContent="teste …";
+ try{const r=await api("");if(!r.ok)throw new Error(r.status===404?"Repo nicht gefunden oder kein Zugriff (404)":"HTTP "+r.status);const j=await r.json();
+  const perm=j.permissions||{};const g=await ghGet();$("#sMsg").textContent="OK: "+j.full_name+(perm.push?" · Schreibrecht vorhanden":" · nur Lesen!")+(g.missing?" · Datendatei noch nicht angelegt":" · Datendatei gefunden")}
+ catch(e){$("#sMsg").textContent="Fehler: "+e.message}cfg=old};
+$("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value==="save"){const n=readSettings();const changedSrc=n.token!==cfg.token||n.repo!==cfg.repo||n.branch!==cfg.branch||n.path!==cfg.path;cfg=Object.assign(cfg,n);saveCfg();
+ if(changedSrc){sha=null;pending=[];remoteOK=false}render();if(useRemote())loadRemote(true);else{setPill("lokal","warn");showBanner("")}startPoll()}});
+
+// ---------- Init ----------
+(function init(){
+ if(PUBLIC_BUILD)document.body.classList.add("pub");
+ if(VIEW_ONLY){document.body.classList.add("view");data=SNAPSHOT||buildSeed();normalize();render();setPill("Ansicht","");
+  showBanner(`Nur-Ansicht mit dem Stand vom ${esc(new Date(data.meta.updated||Date.now()).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}. Bearbeitet wird im Tracker aus dem Repo (<a href="${REPO_URL}/tree/main/tools/tracker" target="_blank" rel="noopener">tools/tracker</a>). Claude aktualisiert diese Ansicht auf Zuruf.`);return}
+ try{data=JSON.parse(lsGet(LS.data)||"null")}catch(e){data=null}
+ if(!data||!data.areas||data.schema!==3)data=buildSeed();
+ normalize();snapshot(data);render();
+ if(useRemote()){loadRemote(true);startPoll();setInterval(()=>{if(!document.hidden)loadIssues()},310000)}
+ else if(PUBLIC_BUILD){document.body.classList.add("view");setPill("nicht verbunden","warn");$("#bSet").classList.remove("ro-hide");
+  showBanner(`<b>Einmal einrichten:</b> Einstellungen → Name wählen → GitHub-Token einfügen → Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
+ else{setPill("lokal · nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle drei denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&useRemote()&&!pending.length)loadRemote()});
+})();
+</script>
+</body>
+</html>
