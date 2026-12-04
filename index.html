@@ -266,6 +266,18 @@ table.t td{padding:7px 6px;border-bottom:1px solid var(--line2);vertical-align:t
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.dgrid .full{grid-column:1/-1}
 @media(max-width:560px){.dgrid{grid-template-columns:1fr}}
 .dlg input[type=color]{height:38px;padding:3px}
+.dlg textarea.area{min-height:120px;resize:vertical;line-height:1.5;font-size:15px}
+dialog.wide{max-width:860px}
+.pt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--panel)}
+.pt>summary{list-style:none;cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pt>summary::-webkit-details-marker{display:none}
+.pt>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+.pt[open]>summary::before{transform:rotate(45deg)}
+.pt .sec{margin-top:10px}.pt .sec h4{font-family:var(--head);font-size:14px;margin:0 0 3px}
+.pt .txt{white-space:pre-wrap;font-size:14px;line-height:1.55;max-width:90ch}
+.pt .preview{color:var(--mute);font-size:13px;flex-basis:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt[open] .preview{display:none}
+.chip.good{background:var(--c-ok-bg);color:var(--c-ok-fg)}.chip.mixed{background:var(--c-warn-bg);color:var(--c-warn-fg)}.chip.badr{background:var(--c-bad-bg);color:var(--c-bad-fg)}
 dialog{max-height:92vh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:0;max-width:680px;width:calc(100% - 24px);background:var(--panel);color:var(--ink)}
 dialog::backdrop{background:rgba(5,12,11,.55)}
 .dlg{padding:18px 20px}
@@ -279,6 +291,14 @@ body.view .ro-hide{display:none!important}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 16px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
 @media(max-width:640px){.arow{grid-template-columns:1fr 42px 42px}.arow .bar{display:none}.hbar .me span{display:none}.hbar{padding:8px 12px 6px}.hbtn{padding:4px 8px;font-size:13px}.pagehead h1{font-size:24px}main{padding:14px 12px 8px}}
+
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:12px;background:var(--soft)}
+.drop.over{border-color:var(--ok);background:rgba(120,160,120,.12)}
+.flist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.flist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.thumb{border:1px solid var(--line);border-radius:8px;padding:0;background:var(--soft);cursor:zoom-in;overflow:hidden}
+.thumb img{display:block;height:110px;min-width:70px;max-width:220px;object-fit:cover}
 </style>
 </head>
 <body>
@@ -303,7 +323,7 @@ body.view .ro-hide{display:none!important}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="dAsk"><form method="dialog" class="dlg"><h2 id="askT"></h2><div id="askBody"></div>
- <div class="dacts"><button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn pri" value="ok" id="askOk">OK</button></div></form></dialog>
+ <div class="dacts"><span class="note" id="askHint" style="flex:1;align-self:center"></span><button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn pri" value="ok" id="askOk">OK</button></div></form></dialog>
 <dialog id="dSet"><form method="dialog" class="dlg" id="setForm">
  <h2>Einstellungen</h2>
  <label for="sUser">Wer bist du?</label><select id="sUser"></select>
@@ -355,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.1.0";
+const TRACKER_VERSION="2.2.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -547,11 +567,62 @@ const isTyping=()=>{const a=document.activeElement;return !!(a&&a.matches&&a.mat
 function renderSafe(){if(isTyping()){deferRender=true;return}render()}
 function ask(title,fields,okLabel){return new Promise(res=>{const d=$("#dAsk");$("#askT").textContent=title;$("#askOk").textContent=okLabel||"OK";
  const many=(fields||[]).length>6;$("#askBody").className=many?"dgrid":"";
- $("#askBody").innerHTML=(fields||[]).map((f,i)=>`<div class="${f.text||f.wide||!many?"full":""}">`+(f.text?`<p>${esc(f.text)}</p>`:f.options?`<label for="askF${i}">${esc(f.label)}</label><select id="askF${i}">${f.options.map(o=>`<option value="${esc(o[0])}" ${o[0]===f.value?"selected":""}>${esc(o[1])}</option>`).join("")}</select>`:
+ $("#askBody").innerHTML=(fields||[]).map((f,i)=>`<div class="${f.text||f.wide||!many?"full":""}">`+(f.text?`<p>${esc(f.text)}</p>`:f.files?filesFieldHTML(f,i):f.area?`<label for="askF${i}">${esc(f.label)}</label>${f.hint?`<div class="hint" style="margin:0 0 4px">${esc(f.hint)}</div>`:""}<textarea id="askF${i}" class="area" rows="${f.rows||6}" ${f.required?"required":""} placeholder="${esc(f.ph||"")}">${esc(f.value??"")}</textarea>`:f.options?`<label for="askF${i}">${esc(f.label)}</label><select id="askF${i}">${f.options.map(o=>`<option value="${esc(o[0])}" ${o[0]===f.value?"selected":""}>${esc(o[1])}</option>`).join("")}</select>`:
   `<label for="askF${i}">${esc(f.label)}</label><input id="askF${i}" type="${f.type||"text"}" value="${esc(f.value??"")}" ${f.required?"required":""} ${f.step?`step="${f.step}"`:""} ${f.im?`inputmode="${f.im}"`:""}>`)+`</div>`).join("");
- const done=()=>{d.removeEventListener("close",done);if(d.returnValue!=="ok")return res(null);res((fields||[]).map((f,i)=>f.text?null:$("#askF"+i).value.trim()))};
- d.returnValue="";d.addEventListener("close",done);d.showModal();const first=$("#askF0");if(first)first.focus()})}
+ const fst={};(fields||[]).forEach((f,i)=>{if(f.files){fst[i]={keep:(f.existing||[]).map(x=>x.id),add:[]};wireFiles(f,i,fst[i])}});
+ const done=()=>{d.removeEventListener("close",done);d.removeEventListener("paste",onPaste);if(d.returnValue!=="ok")return res(null);res((fields||[]).map((f,i)=>f.text?null:f.files?fst[i]:$("#askF"+i).value.trim()))};
+ const fi=(fields||[]).findIndex(f=>f.files&&f.enabled);const onPaste=e=>{if(fi<0)return;const its=[...(e.clipboardData?.files||[])];if(its.length){e.preventDefault();addFiles(fi,fst[fi],its)}};d.addEventListener("paste",onPaste);
+ $("#askHint").textContent=(fields||[]).some(f=>f.area)?"Enter macht eine neue Zeile. Speichern mit Strg+Enter oder dem Knopf.":"";
+ d.returnValue="";d.addEventListener("close",done);d.showModal();const first=$("#askF0");if(first&&first.focus)first.focus()})}
 const confirmBox=async(text,okLabel)=>!!(await ask("Bitte bestätigen",[{text}],okLabel||"Ja"));
+
+// ================= Attachments (stored as files in the data branch) =================
+const FILE_MAX=20*1024*1024;
+const FILE_EXT=["png","jpg","jpeg","gif","webp","pdf","doc","docx","xls","xlsx","ppt","pptx","odt","ods","txt","md","csv","log","json","zip","mp4","webm","mov"];
+const IMG_EXT=["png","jpg","jpeg","gif","webp"];
+const fext=n=>(String(n).split(".").pop()||"").toLowerCase();
+const fsize=b=>b>=1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const filesDir=()=>cfg.path.replace(/[^/]+$/,"")+"files/";
+const filesOn=()=>useRemote()&&remoteOK&&!VIEW_ONLY;
+function filesFieldHTML(f,i){
+ if(!f.enabled)return `<label>${esc(f.label)}</label><div class="hint" style="margin:0">Anhänge werden auf GitHub gespeichert. Sie funktionieren, sobald der Tracker mit GitHub verbunden ist (Einstellungen).</div>`;
+ return `<label>${esc(f.label)}</label><div class="drop" id="askD${i}" tabindex="0"><div class="dtxt">Dateien hierher ziehen, ein Bild einfügen (Strg+V) oder <button type="button" class="btn sm" id="askB${i}">Dateien wählen</button></div><div class="hint" style="margin:4px 0 0">Bilder, PDF, Word, Excel, PowerPoint, Text, Videos, ZIP. Bis ${fsize(FILE_MAX)} pro Datei.</div><input type="file" id="askI${i}" multiple hidden accept=".${FILE_EXT.join(",.")}"><ul class="flist" id="askL${i}"></ul></div>`}
+function addFiles(i,st,list){
+ const bad=[];for(const f of list){const e=fext(f.name||"");let n=f.name||"";if(!n||!FILE_EXT.includes(e)){if(f.type&&f.type.startsWith("image/")&&!n){n="Bild-"+Date.now()+"."+(f.type.split("/")[1]||"png").replace("jpeg","jpg")}else{bad.push((f.name||"Datei")+" (Dateityp nicht erlaubt)");continue}}
+  if(f.size>FILE_MAX){bad.push(n+" (größer als "+fsize(FILE_MAX)+")");continue}
+  st.add.push(n===f.name?f:new File([f],n,{type:f.type}))}
+ if(bad.length){const h=$("#askE"+i);if(h)h.textContent="Nicht hinzugefügt: "+bad.join(", ")}
+ paintFiles(i,st)}
+function paintFiles(i,st){const ul=$("#askL"+i);if(!ul)return;const ex=st.ex||[];
+ ul.innerHTML=ex.map(x=>`<li><label><input type="checkbox" data-keep="${esc(x.id)}" ${st.keep.includes(x.id)?"checked":""}> ${esc(x.n)} <span class="note">${fsize(x.sz||0)}, bereits gespeichert</span></label></li>`).join("")+
+  st.add.map((f,k)=>`<li><span>${esc(f.name)} <span class="note">${fsize(f.size)}, neu</span></span><button type="button" class="btn sm ghost" data-rm="${k}">entfernen</button></li>`).join("");
+ ul.querySelectorAll("[data-keep]").forEach(cb=>cb.onchange=()=>{st.keep=[...ul.querySelectorAll("[data-keep]")].filter(x=>x.checked).map(x=>x.dataset.keep)});
+ ul.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{st.add.splice(+b.dataset.rm,1);paintFiles(i,st)})}
+function wireFiles(f,i,st){if(!f.enabled)return;st.ex=f.existing||[];
+ const dz=$("#askD"+i),inp=$("#askI"+i);const err=document.createElement("div");err.id="askE"+i;err.className="hint";err.style.color="var(--alm)";dz.appendChild(err);
+ $("#askB"+i).onclick=()=>inp.click();inp.onchange=()=>{err.textContent="";addFiles(i,st,[...inp.files]);inp.value=""};
+ dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};dz.ondragleave=()=>dz.classList.remove("over");
+ dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");err.textContent="";addFiles(i,st,[...e.dataTransfer.files])};
+ paintFiles(i,st)}
+const toB64=buf=>{const b=new Uint8Array(buf);let r="";for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(r)};
+async function uploadFile(file){
+ const id=uid();const safe=file.name.replace(/[^\p{L}\p{N}._ -]/gu,"_").slice(-80);const path=filesDir()+id+"-"+safe;
+ const body={message:"tracker: Anhang "+file.name.slice(0,50)+" ["+personName(cfg.user)+"]",content:toB64(await file.arrayBuffer()),branch:cfg.branch};
+ const r=await api("/contents/"+encPath(path),{method:"PUT",body:JSON.stringify(body)});
+ if(!r.ok)throw new Error(file.name+": GitHub "+r.status);
+ return{id,n:file.name,sz:file.size,p:path}}
+async function dropFile(p){try{const r=await api("/contents/"+encPath(p)+"?ref="+encodeURIComponent(cfg.branch));if(!r.ok)return;const j=await r.json();await api("/contents/"+encPath(p),{method:"DELETE",body:JSON.stringify({message:"tracker: Anhang entfernt",sha:j.sha,branch:cfg.branch})})}catch(e){}}
+const fileCache={};
+async function fetchFile(p){if(fileCache[p])return fileCache[p];
+ const r=await api("/contents/"+encPath(p)+"?ref="+encodeURIComponent(cfg.branch),{headers:{"Accept":"application/vnd.github.raw+json"}});
+ if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();return fileCache[p]=b}
+const MIME={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",pdf:"application/pdf"};
+async function openFile(p,n){
+ const e=fext(n);const w=(e==="pdf"||IMG_EXT.includes(e))?window.open("","_blank"):null;
+ try{const b=await fetchFile(p);const blob=new Blob([b],{type:MIME[e]||"application/octet-stream"});const u=URL.createObjectURL(blob);
+  if(w)w.location=u;else{const a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}}
+ catch(err){if(w)w.close();showBanner("Datei nicht ladbar: "+esc(err.message),"err")}}
+async function hydrateImgs(){for(const im of document.querySelectorAll("details[open] img[data-fp]:not([src])")){try{const b=await fetchFile(im.dataset.fp);im.src=URL.createObjectURL(new Blob([b],{type:MIME[fext(im.dataset.fp)]||"image/png"}))}catch(e){im.alt="nicht ladbar"}}}
 
 // ================= Shared pieces =================
 const TABS=[["start","Übersicht"],["mine","Meine Arbeit"],["tasks","Aufgaben"],["game","Spielstand"],["plan","Zeitplan"],["team","Team"],["github","GitHub live"],["room","Team-Raum"]];
@@ -831,12 +902,25 @@ function tabGame(){
    <div class="note" style="margin-top:8px">„nur Code“: gebaut, aber im Spiel nicht erreichbar (Testwelt, Schalter aus, offener PR, Datei nicht eingebunden). Klick filtert die Aufgabenliste.</div></div>
  </section>
  <section class="grid g21" style="margin-top:16px">
-  <div class="panel"><div class="ph"><h2>Playtests</h2><span class="note">wer hat wann welchen Build gespielt</span><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addBuild">Playtest eintragen</button></div>
-   ${builds.length?`<table class="t"><thead><tr><th>Datum</th><th>Build</th><th>Wer</th><th>Eindruck</th><th>Erkenntnisse</th><th></th></tr></thead><tbody>${builds.map(b=>`<tr><td>${esc(fmtDY(b.d))}</td><td>${esc(b.ref||"")}</td><td>${esc(b.who||"")}</td><td>${b.r==="gut"?'<span class="ok-c">gut</span>':b.r==="schlecht"?'<span class="bad-c">schlecht</span>':esc(b.r||"")}</td><td>${esc(b.notes||"")}</td><td class="ro-hide" style="white-space:nowrap"><button class="btn sm ghost" data-act="editBuild" data-id="${b.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${b.id}" aria-label="löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch kein Playtest eingetragen. Nach jedem Spieleabend kurz festhalten: Build, wer, was auffiel.</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Playtest-Berichte</h2><span class="note">${builds.length?builds.length+" Berichte":""}</span><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addBuild">Playtest eintragen</button></div>
+   ${builds.length?builds.map((b,i)=>ptCard(b,i===0)).join(""):`<div class="empty">Noch kein Playtest eingetragen. Nach jedem Spieleabend festhalten: welcher Build, wer, was gut lief, welche Probleme und Bugs, welche Ideen. Aus jedem Befund lässt sich direkt eine Aufgabe anlegen.</div>`}</div>
   <div class="panel"><h2>Neueste Builds aus main</h2>${arts.length?`<div class="rows">${arts.map(a=>`<div class="small"><b>${esc(a.name)}</b> ${esc(a.sha||"")}<br><span class="note">${esc(timeDE(a.at))}, ${(a.size/1048576).toFixed(0)} MB</span> <a href="${ghUrl("/actions/runs/"+a.run)}" target="_blank" rel="noopener">Download auf GitHub</a></div>`).join("")}</div>`:`<div class="empty">${useRemote()?(live.err&&live.err.artifacts?"Nicht lesbar: "+esc(live.err.artifacts):"wird geladen …"):"Mit Token sichtbar."}</div>`}
    <div class="note" style="margin-top:6px">Download braucht GitHub-Login. Artefakte laufen nach einigen Tagen ab.</div></div>
  </section>`}
 
+const RATE={gut:["good","gut"],gemischt:["mixed","gemischt"],schlecht:["badr","schlecht"]};
+const canOpenFiles=()=>useRemote()&&!!cfg.token;
+function fileList(fs){const ok=canOpenFiles();
+ const im=fs.filter(f=>IMG_EXT.includes(fext(f.n)));const ot=fs.filter(f=>!IMG_EXT.includes(fext(f.n)));
+ return (im.length&&ok?`<div class="thumbs">${im.map(f=>`<button class="thumb" data-act="openFile" data-p="${esc(f.p)}" data-n="${esc(f.n)}" title="${esc(f.n)}"><img data-fp="${esc(f.p)}" alt="${esc(f.n)}"></button>`).join("")}</div>`:"")+
+  `<ul class="flist">${(ok?ot:fs).map(f=>`<li>${ok?`<button class="btn sm" data-act="openFile" data-p="${esc(f.p)}" data-n="${esc(f.n)}">${fext(f.n)==="pdf"?"öffnen":"herunterladen"}</button>`:""}<span class="fn">${esc(f.n)}</span> <span class="note">${fsize(f.sz||0)}</span></li>`).join("")}</ul>`}
+function ptCard(b,open){
+ const secs=[["good","Was lief gut"],["bad","Probleme und Bugs"],["ideas","Ideen und nächste Schritte"],["notes","Notizen"]].filter(([k])=>(b[k]||"").trim());
+ const prev=secs.map(([k])=>b[k]).join(" · ").replace(/\s+/g," ").slice(0,160);const r=RATE[b.r];
+ return `<details class="pt" ${open?"open":""}><summary><b>${esc(fmtDY(b.d))}</b>${b.ref?`<code>${esc(b.ref)}</code>`:""}${r?`<span class="chip ${r[0]}">${r[1]}</span>`:""}<span class="note">${esc(b.who||"")}${b.players?", "+esc(b.players)+" Spieler":""}${b.dur?", "+esc(b.dur):""}</span><span class="preview">${esc(prev)}</span></summary>
+  ${secs.map(([k,l])=>`<div class="sec"><h4>${l}</h4><div class="txt">${esc(b[k])}</div></div>`).join("")||((b.files||[]).length?"":`<div class="empty">Kein Text.</div>`)}
+  ${(b.files||[]).length?`<div class="sec"><h4>Anhänge (${b.files.length})</h4>${fileList(b.files)}</div>`:""}
+  <div class="acts ro-hide" style="margin-top:10px"><button class="btn sm pri" data-act="taskFromBuild" data-id="${b.id}">Aufgabe aus Befund anlegen</button><button class="btn sm" data-act="editBuild" data-id="${b.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${b.id}">löschen</button></div></details>`}
 // ================= Tab: Zeitplan =================
 function tabPlan(){
  const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
@@ -979,6 +1063,7 @@ function render(){
  $("#view").innerHTML=fn();
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
  const imp=$("#fImport");if(imp)imp.onchange=importJSON;
+ hydrateImgs();
 }
 
 // ================= Actions =================
@@ -1000,7 +1085,7 @@ async function editSub(id){
   {label:"Issue- oder PR-Nummer",value:s.iss||""},
   {label:"Im Spiel",options:[["","nicht bewertet"],...IG_ORDER.map(k=>[k,IG[k].l])],value:s.ig||""},
   {wide:true,label:"Im Spiel – Nachweis oder Grund",value:s.ign||""},
-  {wide:true,label:"Notiz",value:s.note||""},
+  {wide:true,area:true,rows:3,label:"Notiz",value:s.note||""},
   {wide:true,label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t])),value:c.t.id}];
  const r=await ask(c.a.t+" / "+c.t.t,fields,"Speichern");if(!r)return;
  const nv={t:r[0],p:Math.max(0,Math.min(100,Math.round(+r[1]||0))),st:r[2],bln:r[3],o:r[4],prio:r[5],w:+r[6],blk:r[7]==="1",due:r[8],iss:r[9].replace(/^#/,""),ig:r[10],ign:r[11],note:r[12]};
@@ -1023,6 +1108,24 @@ async function addPerson(){
  const r=await ask("Person hinzufügen",[{label:"Name",required:true},{label:"Kürzel (1–2 Buchstaben, eindeutig)",required:true},{label:"Farbe",type:"color",value:"#8a5a9e"},{label:"Rolle",value:""},{label:"Art",options:[["0","Mensch"],["1","Claude-Projekt / Agent"]],value:"0"}],"Hinzufügen");if(!r)return;
  const k=r[1].toUpperCase().replace(/[^A-Z0-9ÄÖÜ]/g,"").slice(0,2);if(!k||people().some(p=>p.k===k)){showBanner("Kürzel fehlt oder ist schon vergeben.","err");return}
  commit({k:"padd",item:{k,n:r[0],c:r[2],role:r[3],agent:r[4]==="1"}},`Person hinzugefügt: ${r[0]}`)}
+async function askBuild(title,n){
+ const d=$("#dAsk");d.classList.add("wide");
+ const r=await ask(title,[{label:"Datum",type:"date",value:n.d||todayISO(),required:true},{label:"Build (Commit oder Name)",value:n.ref||""},{label:"Wer hat gespielt",value:n.who||""},{label:"Anzahl Spieler",value:n.players||""},{label:"Dauer (z. B. 45 min)",value:n.dur||""},{label:"Gesamteindruck",options:[["gut","gut"],["gemischt","gemischt"],["schlecht","schlecht"]],value:n.r||"gemischt"},
+  {wide:true,area:true,rows:5,label:"Was lief gut?",ph:"z. B. Scheren fühlt sich gut an, Koop-Moment am Seil …",value:n.good||""},
+  {wide:true,area:true,rows:7,label:"Probleme und Bugs",ph:"Je Zeile ein Befund, möglichst mit Ort und wie man ihn auslöst.\n- Absturz beim Laden des Spielstands nach …\n- Musik fehlt im Dorf",value:n.bad||""},
+  {wide:true,area:true,rows:5,label:"Ideen und nächste Schritte",value:n.ideas||""},
+  {wide:true,files:true,label:"Anhänge (Screenshots, PDF, Word …)",enabled:filesOn(),existing:n.files||[]},
+  ...(n.notes?[{wide:true,area:true,rows:4,label:"Notizen (alt)",value:n.notes}]:[])],"Speichern");
+ d.classList.remove("wide");if(!r)return null;
+ const o={d:r[0],ref:r[1],who:r[2],players:r[3],dur:r[4],r:r[5],good:r[6],bad:r[7],ideas:r[8]};o._files=r[9];if(n.notes!==undefined&&r.length>10)o.notes=r[10];return o}
+// Uploads new attachments, drops removed ones; returns the final list for the report.
+async function settleFiles(r,old){
+ const st=r._files;delete r._files;const prev=old||[];if(!st)return prev;
+ const keep=prev.filter(f=>st.keep.includes(f.id));const added=[],failed=[];
+ for(let i=0;i<st.add.length;i++){toast("Lade Anhang "+(i+1)+" von "+st.add.length+" hoch …");try{added.push(await uploadFile(st.add[i]))}catch(err){failed.push(err.message)}}
+ for(const f of prev)if(!st.keep.includes(f.id))dropFile(f.p);
+ if(failed.length)showBanner("Anhang nicht gespeichert: "+esc(failed.join("; ")),"err");
+ return keep.concat(added)}
 async function editItem(id,title,fields,toItem,msg){const f=findNode(data,id);if(!f)return;const r=await ask(title,fields(f.node),"Speichern");if(!r)return;const v=toItem(r);if(!v)return;
  const ch={};for(const [k,x] of Object.entries(v))if(f.node[k]!==x)ch[k]=x;if(Object.keys(ch).length)commit({k:"set",id,f:ch},msg(Object.assign({},f.node,ch)))}
 const parseEur=x=>{let s=String(x).trim().replace(/\s|€/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return Math.round(parseFloat(s)*100)/100};
@@ -1072,6 +1175,7 @@ document.addEventListener("click",async e=>{
   case"takeFrom":ui.takeFrom=b.dataset.v;saveUI();render();break;
   case"fMine":ui.f=Object.assign({},F(),{who:me()});saveUI();render();break;
   case"fReset":ui.f={};saveUI();render();break;
+  case"openFile":openFile(b.dataset.p,b.dataset.n);break;
   case"fold":{const el=$("#stFold");if(el){el.classList.toggle("open");b.textContent=el.classList.contains("open")?"weniger":"ganz zeigen"}break}
   case"editMe":editPerson(me());break;
   case"editPerson":editPerson(b.dataset.p);break;
@@ -1080,8 +1184,11 @@ document.addEventListener("click",async e=>{
    const bud=r[2]?Math.round(parseEur(r[2])||0):0;commit({k:"meta",f:{title:r[0],release:/^\d{4}-\d{2}-\d{2}$/.test(r[1])?r[1]:data.meta.release,budget:bud}},`Projekt: ${r[0]}, Release ${fmtDY(r[1])}`);break}
   case"editExpense":editItem(id,"Ausgabe ändern",n=>[{label:"Wofür",value:n.t,required:true},{label:"Betrag in €",im:"decimal",value:String(n.amt).replace(".",","),required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:n.by},{label:"Datum",type:"date",value:n.d||""},{label:"Notiz",value:n.note||""}],
    r=>{const amt=parseEur(r[1]);return amt>0?{t:r[0],amt,by:r[2],d:r[3],note:r[4]}:null},n=>`Ausgabe geändert: ${n.t} ${eur(n.amt)}`);break;
-  case"editBuild":editItem(id,"Playtest ändern",n=>[{label:"Datum",type:"date",value:n.d||""},{label:"Build",value:n.ref||""},{label:"Wer hat gespielt",value:n.who||""},{label:"Eindruck",options:[["gut","gut"],["gemischt","gemischt"],["schlecht","schlecht"]],value:n.r||"gemischt"},{label:"Was ist aufgefallen?",value:n.notes||""}],
-   r=>({d:r[0],ref:r[1],who:r[2],r:r[3],notes:r[4]}),n=>`Playtest ${fmtD(n.d)} geändert`);break;
+  case"editBuild":{const f=findNode(data,id);if(!f)return;const r=await askBuild("Playtest-Bericht ändern",f.node);if(!r)return;r.files=await settleFiles(r,f.node.files);const ch={};for(const [k,v] of Object.entries(r))if(k==="files"?JSON.stringify(f.node.files||[])!==JSON.stringify(v):(f.node[k]??"")!==v)ch[k]=v;
+   if(Object.keys(ch).length)commit({k:"set",id,f:ch},`Playtest ${fmtD(r.d)} geändert`);break}
+  case"taskFromBuild":{const f=findNode(data,id);if(!f)return;const b2=f.node;const r=await ask("Aufgabe aus Playtest "+fmtD(b2.d),[{label:"Titel der Aufgabe",required:true},{label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t]))},{label:"Priorität",options:Object.entries(PRIO),value:"M"},{label:"Person",options:people().map(p=>[p.k,p.n]),value:""},{label:"Release-Blocker",options:[["0","nein"],["1","ja"]],value:"0"},{label:"Beschreibung",area:true,rows:4,value:""}],"Aufgabe anlegen");if(!r||!r[0])return;
+   const item={id:uid(),t:r[0],p:0,w:1,o:r[3],prio:r[2],iss:"",due:"",blk:r[4]==="1",note:(r[5]?r[5]+"\n":"")+"Aus Playtest "+fmtDY(b2.d)+(b2.ref?" (Build "+b2.ref+")":""),ig:"fehlt",upd:stamp()};
+   commit({k:"add",parent:r[1],coll:"subs",item},"neu aus Playtest: "+r[0]);break}
   case"editAgenda":editItem(id,"Thema ändern",n=>[{label:"Thema",value:n.t,required:true}],r=>r[0]?{t:r[0]}:null,n=>`Thema geändert: ${n.t}`);break;
   case"editLink":editItem(id,"Link ändern",n=>[{label:"Titel",value:n.t,required:true},{label:"Adresse (https://…)",value:n.url,required:true}],r=>/^https?:\/\//.test(r[1])?{t:r[0],url:r[1]}:null,n=>`Link geändert: ${n.t}`);break;
   case"addMs":{const r=await ask("Neuer Meilenstein",[{label:"Titel",required:true},{label:"Datum",type:"date",value:todayISO(),required:true}]);if(!r||!r[0]||!/^\d{4}-\d{2}-\d{2}$/.test(r[1]))return;commit({k:"add",coll:"milestones",item:{id:uid(),t:r[0],d:r[1],done:false}},"Meilenstein: "+r[0]);break}
@@ -1091,9 +1198,9 @@ document.addEventListener("click",async e=>{
   case"editRelease":{const r=await ask("Release-Datum",[{label:"Datum",type:"date",value:data.meta.release||"",required:true}],"Speichern");if(r&&/^\d{4}-\d{2}-\d{2}$/.test(r[0]))commit({k:"meta",f:{release:r[0]}},"Release-Datum: "+fmtDY(r[0]));break}
   case"igDone":{const art=latestBuild();const r=await ask("Ingame-Prüfung eintragen",[{text:"Wenn ihr einen Build gespielt und die Teilaufgaben unter „Im Spiel“ angepasst habt, hier festhalten, gegen welchen Build geprüft wurde."},{label:"Build (Commit)",value:art?art.sha:"",required:true},{label:"Wie geprüft",value:"Von Hand gespielt"}],"Eintragen");if(!r)return;
    commit({k:"meta",f:{igCheck:{at:todayISO(),by:meN,sha:r[1],ref:"Build "+r[1],how:r[2]}}},"Ingame-Prüfung gegen Build "+r[1]);break}
-  case"addBuild":{const art=latestBuild();const r=await ask("Playtest eintragen",[{label:"Datum",type:"date",value:todayISO(),required:true},{label:"Build (Commit oder Name)",value:art?art.sha:""},{label:"Wer hat gespielt",value:meN},{label:"Eindruck",options:[["gut","gut"],["gemischt","gemischt"],["schlecht","schlecht"]],value:"gemischt"},{label:"Was ist aufgefallen?",value:""}],"Eintragen");if(!r)return;
-   commit({k:"add",coll:"builds",item:{id:uid(),d:r[0],ref:r[1],who:r[2],r:r[3],notes:r[4],by:meN}},"Playtest "+fmtD(r[0])+" ("+r[3]+")");break}
-  case"delItem":{const lbl=f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?","Löschen"))commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""));break}
+  case"addBuild":{const art=latestBuild();const r=await askBuild("Playtest-Bericht",{d:todayISO(),ref:art?art.sha:"",who:meN,r:"gemischt"});if(!r)return;r.files=await settleFiles(r,[]);
+   commit({k:"add",coll:"builds",item:Object.assign({id:uid(),by:meN},r)},"Playtest "+fmtD(r.d)+" ("+r.r+")");break}
+  case"delItem":{const lbl=f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?"+((s.files||[]).length?" Die "+s.files.length+" Anhänge werden dabei ebenfalls gelöscht.":""),"Löschen")){(s.files||[]).forEach(x=>dropFile(x.p));commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""))}break}
   case"editMeeting":{const m=data.meta.meeting||{};const r=await ask("Nächstes Treffen",[{label:"Datum",type:"date",value:m.d||""},{label:"Uhrzeit",value:m.time||""},{label:"Wo (Ort oder Link)",value:m.where||""}],"Speichern");if(!r)return;commit({k:"meta",f:{meeting:{d:r[0],time:r[1],where:r[2]}}},"Treffen: "+(r[0]?fmtDY(r[0]):"kein Termin"));break}
   case"addAgenda":{const r=await ask("Thema fürs Treffen",[{label:"Thema",required:true}],"Hinzufügen");if(!r||!r[0])return;commit({k:"add",coll:"agenda",item:{id:uid(),t:r[0],by:meN,at:new Date().toISOString(),done:false}},"Thema: "+r[0]);break}
   case"clearAgenda":{const done=(data.agenda||[]).filter(a=>a.done);if(done.length&&await confirmBox(done.length+" erledigte Themen entfernen?","Entfernen"))commit(done.map(a=>({k:"del",id:a.id})),done.length+" erledigte Themen entfernt");break}
@@ -1117,6 +1224,7 @@ document.addEventListener("change",e=>{
  if(el.dataset.areaLane){commit({k:"set",id:el.dataset.areaLane,f:{lane:el.value}},"Gewerk: Zuständigkeit geändert");return}
 });
 let qT=null;document.addEventListener("input",e=>{const el=e.target;if(el.classList.contains("flt")&&el.dataset.k==="q"){F().q=el.value;saveUI();clearTimeout(qT);qT=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('.flt[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},250)}});
+$("#dAsk").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();$("#dAsk").close("ok")}});
 document.addEventListener("focusout",()=>{if(deferRender)setTimeout(()=>{if(deferRender&&!isTyping())render()},0)});
 window.addEventListener("pagehide",markSeen);
 window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue=""}});
@@ -1155,6 +1263,8 @@ $("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value===
  else{render();setPill("lokal, nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}
  document.addEventListener("visibilitychange",()=>{if(document.hidden){markSeen();return}if(useRemote()){if(pending.length)sync();else loadRemote();loadLive()}});
 })();
+
+document.addEventListener("toggle",ev=>{if(ev.target.matches&&ev.target.matches("details.pt")&&ev.target.open)hydrateImgs()},true);
 
 </script>
 </body>
