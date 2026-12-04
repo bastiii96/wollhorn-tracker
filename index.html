@@ -290,7 +290,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.0.0";
+const TRACKER_VERSION="2.0.1";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -508,6 +508,7 @@ function subActs(s,opts){
   else main.push(b("take",mine?"Starten":"Ich arbeite dran","pri"));
   if(k!=="review")(opts&&opts.compact?more:main).push(b("done","Fertig"));
   if(k==="blocked")more.push(b("unblock","Blockade gelöst"));else more.push(b("block","Blockiert …"));
+  if(mine)more.push(b("giveBack",s.oPrev&&s.oPrev!==me()?"Zurückgeben an "+esc(personName(s.oPrev)):"Zurück in den Aufgabenkorb"));
   more.push(b("plus","+25 % Fortschritt"));
  }
  (opts&&opts.compact?more:main).push(b("edit","Details"));
@@ -942,7 +943,9 @@ document.addEventListener("click",async e=>{
  const f=id?findNode(data,id):null;const s=f&&f.node;const meN=personName(me());
  switch(act){
   case"take":{if(s.o&&s.o!==me()&&HUMANS(s.o)&&!(await confirmBox(`„${s.t}“ ist bei ${personName(s.o)} eingetragen. Trotzdem übernehmen?`,"Übernehmen")))return;
-   commit({k:"set",id,f:subPatch(s,{o:me(),st:"doing"})},`${s.t}: ${meN} arbeitet dran`);break}
+   const tf={o:me(),st:"doing"};if((s.o||"")!==me())tf.oPrev=s.o||"";
+   commit({k:"set",id,f:subPatch(s,tf)},`${s.t}: ${meN} arbeitet dran`);break}
+  case"giveBack":{const to=s.oPrev&&s.oPrev!==me()?s.oPrev:"";commit({k:"set",id,f:subPatch(s,{o:to,st:"",oPrev:""})},`${s.t}: ${to?"zurückgegeben an "+personName(to):"zurück in den Aufgabenkorb"}`);break}
   case"pause":commit({k:"set",id,f:subPatch(s,{st:""})},`${s.t}: pausiert`);break;
   case"review":commit({k:"set",id,f:subPatch(s,{st:"review"})},`${s.t}: zur Prüfung`);break;
   case"unreview":commit({k:"set",id,f:subPatch(s,{st:"doing"})},`${s.t}: zurück in Arbeit`);break;
