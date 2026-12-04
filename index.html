@@ -139,6 +139,21 @@ svg text{font-family:inherit}
 @media(max-width:600px){header{padding:8px 10px;gap:6px}header h1{font-size:15px}header .sub{display:none}header .btn{padding:4px 8px;font-size:12px}header .sp{display:none}}
 body.view .ro-hide{display:none!important}
 body.pub .pub-hide{display:none!important}
+.ig{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:0 6px;white-space:nowrap;border:1px solid;line-height:17px}
+.ig-ok{background:#e3f1e7;color:#24633a;border-color:#b9dcc4}.ig-teil{background:#fff3d6;color:#7a5a12;border-color:#ecd39a}
+.ig-code{background:#fde6d8;color:#8a3f12;border-color:#f0c2a3}.ig-konzept{background:#eee9f5;color:#5b4a7a;border-color:#d6cce6}
+.ig-fehlt{background:#fbe2df;color:#8a2a1f;border-color:#eab5ad}
+.ign{color:#5d4513;font-size:12px}.ign b{font-weight:600}
+.igrow{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;padding:5px 0;cursor:pointer;font-size:13px}
+.igrow:hover .an{color:var(--acc)}
+.igrow.head{cursor:default;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding-bottom:0}
+.igb{display:flex;align-items:center;gap:6px}.igb .bar{flex:1;height:10px}.igb .pct{width:38px;font-size:12px}
+.stack{height:14px;border-radius:6px;overflow:hidden;display:flex;background:var(--open)}
+.stack i{display:block;height:100%;font-style:normal;font-size:10px;color:#fff;text-align:center;line-height:14px;overflow:hidden}
+@media(max-width:700px){.igrow{grid-template-columns:90px 1fr 1fr}.igrow .stk{grid-column:1/-1}.igrow.head .stk{display:none}}
+.gap{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #f0ebe0;font-size:13px;cursor:pointer}
+.gap:hover .gt{color:var(--acc)}
+.seg.igseg button.on{background:var(--acc2);color:#1d1b17}
 footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px}
 </style>
 </head>
@@ -163,6 +178,16 @@ footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px
    <div class="card"><h2>Verlauf (täglich)</h2><div id="burn"></div></div>
   </div>
  </section>
+ <section class="card" id="igCard" style="margin-top:14px">
+  <h2>Konzept vs. Spiel – was ist wirklich im Spiel?</h2>
+  <div class="note" id="igMeta" style="margin-bottom:8px"></div>
+  <div id="igAreas"></div>
+  <div class="legend" id="igLegend"></div>
+  <div class="grid two" style="margin-top:12px">
+   <div><h2 style="margin-top:6px">Größte Abweichungen</h2><div class="note" style="margin-bottom:4px">Arbeitsstand ≥ 50 %, im Spiel aber nicht testbar. Klick springt zur Teilaufgabe.</div><div id="igGap" class="log" style="max-height:340px"></div></div>
+   <div><h2 style="margin-top:6px">Bis zum fertigen Spiel fehlt im Spiel noch</h2><div id="igTodo"></div></div>
+  </div>
+ </section>
  <section class="grid two" style="margin-top:14px">
   <div class="card"><h2>Meilensteine</h2><div class="ms" id="ms"></div>
    <div class="row-actions edit-only"><button class="btn sm" data-act="addMs">+ Meilenstein</button></div></div>
@@ -179,6 +204,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px
   <select id="fWho"><option value="">Alle Personen</option></select>
   <select id="fPrio"><option value="">Alle Prioritäten</option><option value="M">Must</option><option value="S">Should</option><option value="C">Could</option></select>
   <select id="fStat"><option value="">Alle Stände</option><option value="open">offen (0 %)</option><option value="wip">in Arbeit</option><option value="notdone">nicht fertig</option><option value="done">fertig</option></select>
+  <select id="fIg"><option value="">Im Spiel: alle</option><option value="ok">im Spiel testbar</option><option value="teil">teilweise im Spiel</option><option value="code">nur Code/Assets</option><option value="konzept">nur Konzept</option><option value="fehlt">fehlt</option><option value="notok">noch nicht (voll) im Spiel</option><option value="none">nicht bewertet</option></select>
   <label class="cnt"><input type="checkbox" id="fBlk"> nur Release-Blocker</label>
   <button class="btn sm" id="bMine">nur meine</button><button class="btn sm" id="bReset2">Filter zurücksetzen</button><button class="btn sm" id="bOpenAll">alle auf</button><button class="btn sm" id="bCloseAll">alle zu</button>
   <span class="cnt" id="fCount"></span>
@@ -191,6 +217,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px
   <div class="card"><h2>So bleibt der Tracker aktuell</h2>
    <ul class="info">
     <li><b>Änderungen der anderen</b> kommen von selbst: alle 60 s und sobald du den Tab wieder öffnest. Sofort: <i>Aktualisieren</i>.</li>
+    <li><b>Zwei Werte je Teilaufgabe:</b> <i>Fortschritt %</i> ist der Arbeitsstand (Konzept, Code, Grafik, Ton – auch wenn noch nichts davon im Spiel ist). <i>Im Spiel</i> sagt, was man in der exe tatsächlich testen kann. Erst „im Spiel testbar“ zählt für den Release.</li>
     <li><b>Fortschritt trägt ihr selbst ein</b> (<i>Bearbeiten</i> → 0/25/50/75/100). GitHub-Änderungen am Code ändern die Prozente nicht automatisch.</li>
     <li><b>Verknüpfte Issues und PRs</b> zeigen ihren Status live (● offen, ✓ geschlossen). Ist ein <i>Issue</i> geschlossen, die Teilaufgabe aber nicht bei 100 %, erscheint oben ein Hinweis mit Ein-Klick-Übernahme. Bei PRs nicht: gemergt heißt nicht fertig.</li>
     <li><b>Neue Tracker-Version</b> im Repo: Oben erscheint ein Hinweis. Dann die Datei <code>tools/tracker/index.html</code> neu herunterladen bzw. <code>git pull</code>. Eure Daten bleiben erhalten, sie liegen getrennt auf dem Branch.</li>
@@ -199,7 +226,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;padding:24px 10px 40px
    </ul>
   </div>
   <div class="card"><h2>Daten</h2>
-   <p class="muted" style="margin-top:0">Aufbau: Gewerk → Bereich → Teilaufgabe. Fortschritt eines Bereichs = Mittel seiner Teilaufgaben, gewichtet nach Aufwand (klein = 1, mittel = 2, groß = 3). Gewerke und Gesamt genauso. „Must-Fortschritt“ zählt nur Must-Teilaufgaben und ist die ehrlichere Zahl für den Release.</p>
+   <p class="muted" style="margin-top:0">Aufbau: Gewerk → Bereich → Teilaufgabe. Fortschritt eines Bereichs = Mittel seiner Teilaufgaben, gewichtet nach Aufwand (klein = 1, mittel = 2, groß = 3). Gewerke und Gesamt genauso. „Must-Fortschritt“ zählt nur Must-Teilaufgaben und ist die ehrlichere Zahl für den Release. „Im Spiel testbar“ zählt testbar = 1, teilweise = ½, alles andere = 0, ebenfalls nach Aufwand gewichtet; Teilaufgaben ohne Spielbezug (Orga, Tests, Store) sind nicht bewertet.</p>
    <div class="row-actions ro-hide"><button class="btn sm" id="bExport">JSON exportieren</button><label class="btn sm">JSON importieren<input type="file" id="fImport" accept=".json" class="hide"></label><button class="btn sm x pub-hide" id="bReset">Auf Startdaten zurücksetzen</button></div>
    <div class="note" id="metaNote"></div>
   </div>
@@ -241,7 +268,16 @@ const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return d+"."+m+"."
 const wd=iso=>["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(iso+"T12:00:00").getDay()];
 const daysTo=iso=>Math.round((new Date(iso+"T12:00:00")-new Date(todayISO()+"T12:00:00"))/864e5);
 const PRIO={M:"Must",S:"Should",C:"Could"}, WLAB={1:"klein",2:"mittel",3:"groß"}, LANES={game:"Game",studio:"Studio",orga:"Orga"};
-const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui"};
+const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui",pending:"wh_tracker_pending"};
+// "Im Spiel": what can actually be tested in the built game (ig), independent of the work progress p.
+const IG={ok:{l:"im Spiel testbar",s:"im Spiel",c:"#3c8d5a",v:1},teil:{l:"teilweise im Spiel testbar",s:"teilweise",c:"#d9a03a",v:.5},
+ code:{l:"Code/Assets vorhanden, im Spiel aber nicht erreichbar",s:"nur Code",c:"#d9773a",v:0},konzept:{l:"nur Konzept/Plan, kein lauffähiger Code",s:"nur Konzept",c:"#8a6fb0",v:0},
+ fehlt:{l:"fehlt noch ganz",s:"fehlt",c:"#b9483b",v:0}};
+const IG_ORDER=["ok","teil","code","konzept","fehlt"];
+const rated=s=>!!IG[s.ig];
+function aggIg(subs){let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
+ return{W,pct:W?V/W*100:0,n,cnt:IG_ORDER.reduce((x,k)=>x+n[k],0)}}
+const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?" · geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsJSON=k=>{try{return JSON.parse(lsGet(k)||"null")||{}}catch(e){return {}}};
@@ -272,13 +308,20 @@ function snapshot(d){const all=aggSubs(allSubs(d)).pct,must=aggSubs(allSubs(d).f
 const subStatus=s=>s.p>=100?"done":s.p>0?"wip":"open";
 
 // ---------- State ----------
-const TRACKER_VERSION="1.1.0";
+const TRACKER_VERSION="1.2.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, REPO_URL="https://github.com/joshuaschuster30-gif/wollhorn";
 let issues={}, issuesAt=0, newVersion=null;
 let cfg=Object.assign({user:"S",token:"",repo:"joshuaschuster30-gif/wollhorn",branch:"tracker-data",path:"tracker/progress.json",poll:60},lsJSON(LS.cfg));
 let ui=Object.assign({open:{},editSub:null},lsJSON(LS.ui));
-let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null;
+let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null, deferRender=false;
+// Unsaved operations survive a closed tab or a lost connection: they are kept per data source and replayed on the newest file.
+const srcKey=()=>cfg.repo+"|"+cfg.branch+"|"+cfg.path;
+const savePending=()=>lsSet(LS.pending,JSON.stringify({src:srcKey(),ops:pending}));
+function restorePending(){const p=lsJSON(LS.pending);if(p&&p.src===srcKey()&&Array.isArray(p.ops)&&p.ops.length)pending=p.ops}
+// A remote update must not throw away what someone is typing: render later, when the field loses focus.
+const isTyping=()=>{const a=document.activeElement;return !!(a&&a.matches&&a.matches("input.ed,select.ed,#fQ"))&&!!a.closest("#list,.filters")};
+function renderSafe(){if(isTyping()){deferRender=true;return}render()}
 const saveUI=()=>lsSet(LS.ui,JSON.stringify(ui));
 const saveCfg=()=>lsSet(LS.cfg,JSON.stringify(cfg));
 const saveLocal=()=>{if(!VIEW_ONLY)lsSet(LS.data,JSON.stringify(data))};
@@ -305,7 +348,7 @@ function commit(ops,msg){
  ops=[].concat(ops);const e={at:new Date().toISOString(),by:personName(cfg.user),m:msg};ops.push({k:"log",e});
  for(const op of ops)applyOp(data,op);
  data.meta.updated=e.at;data.meta.updatedBy=e.by;snapshot(data);saveLocal();saveUI();
- if(useRemote()&&remoteOK){pending.push(...ops);clearTimeout(saveT);saveT=setTimeout(sync,1200)}
+ if(useRemote()){pending.push(...ops);savePending();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}
  render();
 }
 
@@ -349,8 +392,10 @@ async function loadRemote(initial){
    const b=$("#bCreate");if(b)b.onclick=createRemote;setPill("Datei fehlt","warn");return}
   if(!g.data||g.data.schema!==3){remoteOK=false;setPill("anderes Format","err");showBanner("Die Datendatei auf GitHub hat ein unbekanntes Format. Bitte exportieren und prüfen.","err");return}
   remoteOK=true;lastErr="";if(PUBLIC_BUILD)document.body.classList.remove("view");
-  if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); render(); }
-  showBanner("");setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");loadIssues();
+  if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); renderSafe(); }
+  showBanner("");loadIssues();
+  if(pending.length){setPill(pending.filter(o=>o.k==="log").length+" ungespeichert","warn");sync()}
+  else setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");
  }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben vorerst lokal.","err")}
 }
 async function loadIssues(force){
@@ -358,7 +403,9 @@ async function loadIssues(force){
  try{const map={};for(let pg=1;pg<=10;pg++){const r=await api("/issues?state=all&per_page=100&page="+pg);if(!r.ok)break;const j=await r.json();
    for(const it of j)map[String(it.number)]={state:it.state,title:it.title,pr:!!it.pull_request};if(j.length<100)break}
   issues=map;issuesAt=Date.now();render()}catch(e){}
- try{const r=await api("/contents/tools/tracker/version.txt?ref=main&_="+Date.now());if(r.ok){const j=await r.json();const v=b64d(j.content).trim();const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return (p[i]||0)-(q[i]||0)}return 0};newVersion=(v&&cmp(v,TRACKER_VERSION)>0)?v:null;render()}}catch(e){}
+ try{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}
+  else{const r=await api("/contents/tools/tracker/version.txt?ref=main&_="+Date.now());if(r.ok){const j=await r.json();v=b64d(j.content).trim()}}
+  {const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return (p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null;renderSafe()}}catch(e){}
 }
 async function createRemote(){
  try{setPill("legt an …","");await ensureBranch();snapshot(data);
@@ -371,21 +418,21 @@ async function sync(){
  const ops=pending.slice();
  try{
   for(let attempt=0;attempt<4;attempt++){
-   const g=await ghGet();if(g.missing)throw new Error("Datendatei fehlt");
+   const g=await ghGet();if(g.missing)throw new Error("Datendatei fehlt");if(!g.data||g.data.schema!==3)throw new Error("Datendatei hat ein unbekanntes Format");
    const merged=g.data;for(const op of ops)applyOp(merged,op);
    merged.meta.updated=new Date().toISOString();merged.meta.updatedBy=personName(cfg.user);snapshot(merged);
    const msgs=ops.filter(o=>o.k==="log").map(o=>o.e.m);
    const msg="tracker: "+(msgs[0]||"update").slice(0,60)+(msgs.length>1?" (+"+(msgs.length-1)+")":"")+" ["+personName(cfg.user)+"]";
    const r=await ghPut(merged,g.sha,msg);
    if(r.conflict){await new Promise(res=>setTimeout(res,400+attempt*600));continue}
-   sha=r.sha;pending.splice(0,ops.length);
+   sha=r.sha;pending.splice(0,ops.length);savePending();remoteOK=true;lastErr="";
    const extra=pending.slice();data=merged;for(const op of extra)applyOp(data,op);
-   normalize();saveLocal();render();setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");showBanner("");
+   normalize();saveLocal();renderSafe();setPill("synchron · "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),"ok");showBanner("");
    syncing=false;if(pending.length)sync();return}
   throw new Error("Konflikt nach mehreren Versuchen")
- }catch(e){setPill("nicht gespeichert","err");showBanner("Speichern auf GitHub fehlgeschlagen: "+esc(e.message)+" – Änderungen sind lokal gesichert, neuer Versuch in 30 s.","err");setTimeout(sync,30000)}
+ }catch(e){setPill(pending.filter(o=>o.k==="log").length+" nicht gespeichert","err");showBanner("Speichern auf GitHub fehlgeschlagen: "+esc(e.message)+" – Änderungen sind lokal gesichert, neuer Versuch in 30 s.","err");setTimeout(sync,30000)}
  syncing=false}
-function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setInterval(()=>{if(!syncing&&!pending.length&&!document.hidden)loadRemote()},Math.max(15,+cfg.poll)*1000)}
+function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setInterval(()=>{if(syncing)return;if(pending.length)sync();else if(!document.hidden)loadRemote()},Math.max(15,+cfg.poll)*1000)}
 
 // ---------- Rendering ----------
 function setPill(t,c){const p=$("#syncPill");p.textContent=t;p.className="pill "+(c||"")}
@@ -415,13 +462,14 @@ function burnChart(){
  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}</svg><div class="legend"><span><b style="background:#2f6f68"></b>Must</span><span><b style="background:#c8862b"></b>Gesamt</span><span class="muted">gestrichelt: nötiges Tempo bis Release (Must)</span></div>`}
 
 function matches(s,t,a){
- const q=$("#fQ").value.trim().toLowerCase(),fa=$("#fArea").value,fw=$("#fWho").value,fp=$("#fPrio").value,fs=$("#fStat").value,fb=$("#fBlk").checked;
+ const q=$("#fQ").value.trim().toLowerCase(),fa=$("#fArea").value,fw=$("#fWho").value,fp=$("#fPrio").value,fs=$("#fStat").value,fb=$("#fBlk").checked,fi=$("#fIg").value;
+ if(fi){if(fi==="none"?rated(s):fi==="notok"?(!rated(s)||s.ig==="ok"):s.ig!==fi)return false}
  if(fa&&a.id!==fa)return false;if($("#fWho").selectedIndex>0&&(s.o||"")!==fw)return false;
  if(fp&&s.prio!==fp)return false;if(fb&&!s.blk)return false;
  const st=subStatus(s);if(fs==="open"&&st!=="open"||fs==="wip"&&st!=="wip"||fs==="done"&&st!=="done"||fs==="notdone"&&st==="done")return false;
- if(q){const hay=(s.t+" "+s.note+" "+t.t+" "+a.t+" #"+s.iss).toLowerCase();if(!hay.includes(q))return false}
+ if(q){const hay=(s.t+" "+s.note+" "+(s.ign||"")+" "+t.t+" "+a.t+" #"+s.iss).toLowerCase();if(!hay.includes(q))return false}
  return true}
-const filterActive=()=>!!($("#fQ").value.trim()||$("#fArea").value||$("#fWho").selectedIndex>0||$("#fPrio").value||$("#fStat").value||$("#fBlk").checked);
+const filterActive=()=>!!($("#fQ").value.trim()||$("#fArea").value||$("#fWho").selectedIndex>0||$("#fPrio").value||$("#fStat").value||$("#fIg").value||$("#fBlk").checked);
 
 function render(){
  if(!data)return;
@@ -430,6 +478,7 @@ function render(){
  const nDone=subs.filter(s=>s.p>=100).length,nWip=subs.filter(s=>s.p>0&&s.p<100).length,nOpen=subs.filter(s=>!s.p).length;
  const blk=subs.filter(s=>s.blk),blkOpen=blk.filter(s=>s.p<100);
  const late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0);
+ const igM=aggIg(subs.filter(s=>s.prio==="M"));
  $("#hSub").textContent=(data.meta.updated?"zuletzt geändert "+new Date(data.meta.updated).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" von "+(data.meta.updatedBy||"?"):"")+(VIEW_ONLY?"":" · du bist "+personName(cfg.user));
  // Tempo: Must-Punkte pro Tag seit Beginn vs. nötig
  const h=data.history;let pace="";
@@ -437,6 +486,7 @@ function render(){
  else pace=dl>0?`nötig ${((100-must.pct)/dl).toFixed(1)} Must-%/Tag bis Release`:"";
  $("#kpis").innerHTML=`
   <div class="card kpi"><div class="l">Must-Fortschritt</div><div class="v" style="color:var(--must)">${must.pct.toFixed(0)} %</div><div class="s">${pace}</div></div>
+  <div class="card kpi"><div class="l">Im Spiel testbar (Must)</div><div class="v" style="color:${IG.ok.c}">${igM.pct.toFixed(0)} %</div><div class="s">${igM.n.ok} testbar · ${igM.n.teil} teilweise · ${igM.cnt-igM.n.ok-igM.n.teil} nicht im Spiel (${igM.cnt} bewertet)</div></div>
   <div class="card kpi"><div class="l">Gesamt</div><div class="v">${all.pct.toFixed(0)} %</div><div class="s">${nDone} fertig · ${nWip} in Arbeit · ${nOpen} offen</div></div>
   <div class="card kpi"><div class="l">Bis Release</div><div class="v">${dl>=0?dl:"–"} <span style="font-size:15px">Tage</span></div><div class="s">${wd(rel)} ${fmtD(rel)} · Inhaltsstopp ${(()=>{const m=(data.milestones||[]).find(m=>/inhaltsstopp/i.test(m.t));return m?fmtD(m.d)+" ("+daysTo(m.d)+" T)":"–"})()}</div></div>
   <div class="card kpi"><div class="l">Release-Blocker offen</div><div class="v" style="color:${blkOpen.length?"var(--bad)":"var(--done)"}">${blkOpen.length}</div><div class="s">von ${blk.length} markierten</div></div>
@@ -446,6 +496,7 @@ function render(){
   return `<div class="arearow grp" data-bars="${a.id}"><div class="an" title="${esc(a.t)}"><svg class="chev ${op?"rot":""}" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> ${esc(a.t)}</div>${bar(g)}<div class="pct">${g.pct.toFixed(0)}%</div></div>`+
   (op?a.tasks.map(t=>{const h=aggSubs(t.subs);return `<div class="arearow subrow" data-goto="${a.id}" data-gotask="${t.id}"><div class="an" title="${esc(t.t)}">${esc(t.t)}</div>${bar(h,"thin")}<div class="pct">${h.pct.toFixed(0)}%</div></div>`}).join(""):"")}).join("");
  $("#burn").innerHTML=burnChart();
+ renderIg(subs);
  // Meilensteine
  const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
  $("#ms").innerHTML=ms.map((m,i)=>{const dt=daysTo(m.d);const cls=(m.done||dt<0)?"past":i===nextI?"next":"";
@@ -469,9 +520,30 @@ function render(){
  $("#metaNote").textContent=data.meta.note||"";
  const hs=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs){const x=issues[s.iss];if(x&&x.state==="closed"&&!x.pr&&s.p<100)hs.push({a,t,s,x})}
  $("#hintCard").classList.toggle("hide",!hs.length&&!newVersion);
- $("#hints").innerHTML=(newVersion?`<div><b>Neue Tracker-Version ${esc(newVersion)}</b> im Repo (du nutzt ${TRACKER_VERSION}). Datei <code>tools/tracker/index.html</code> neu laden – deine Daten bleiben.</div>`:"")+
+ $("#hints").innerHTML=(newVersion?`<div><b>Neue Tracker-Version ${esc(newVersion)}</b> im Repo (du nutzt ${TRACKER_VERSION}). ${PUBLIC_BUILD?"Seite neu laden (Strg+F5 bzw. am Handy neu öffnen)":"Datei <code>tools/tracker/index.html</code> neu laden"} – eure Daten bleiben.</div>`:"")+
   hs.map(({a,t,s,x})=>`<div>Issue <b>#${esc(s.iss)}</b> ist geschlossen, „${esc(s.t)}“ steht auf ${s.p} %. <span class="muted">${esc(a.t)} / ${esc(t.t)}</span> <button class="btn sm" data-act="setP" data-id="${s.id}" data-v="100">auf 100 %</button></div>`).join("");
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
+}
+
+function renderIg(subs){
+ const ig=data.meta.igCheck||{};const anyRated=subs.some(rated);$("#igCard").classList.toggle("hide",!anyRated&&!document.body.classList.contains("editing"));
+ $("#igMeta").innerHTML=(ig.at?`Erstprüfung ${esc(fmtD(ig.at))} von ${esc(ig.by||"?")} gegen <b>${esc(ig.ref||"")}</b>. ${esc(ig.how||"")} `:"")+`Neu bewerten: <i>Bearbeiten</i> → Knöpfe „im Spiel / teilweise / nur Code / nur Konzept / fehlt“ je Teilaufgabe.`;
+ const head=`<div class="igrow head"><div>Gewerk</div><div>Arbeitsstand</div><div>im Spiel testbar</div><div class="stk">Teilaufgaben nach Stand im Spiel</div></div>`;
+ const rows=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs);const g=aggIg(ss);if(!g.cnt)return"";const w=aggSubs(ss.filter(rated));
+  const st=IG_ORDER.map(k=>g.n[k]?`<i style="width:${g.n[k]/g.cnt*100}%;background:${IG[k].c}" title="${esc(IG[k].l)}: ${g.n[k]}">${g.n[k]}</i>`:"").join("");
+  return `<div class="igrow" data-igarea="${a.id}" title="Klick: offene Punkte dieses Gewerks in der Liste zeigen"><div class="an">${esc(a.t)}</div>
+   <div class="igb"><div class="bar"><i style="width:${w.pct}%;background:var(--wip)"></i></div><span class="pct">${w.pct.toFixed(0)}%</span></div>
+   <div class="igb"><div class="bar"><i style="width:${g.pct}%;background:${IG.ok.c}"></i></div><span class="pct">${g.pct.toFixed(0)}%</span></div>
+   <div class="stk"><div class="stack">${st}</div></div></div>`}).join("");
+ $("#igAreas").innerHTML=rows?head+rows:`<div class="muted">Noch keine Teilaufgabe bewertet.</div>`;
+ $("#igLegend").innerHTML=IG_ORDER.map(k=>`<span><b style="background:${IG[k].c}"></b>${esc(IG[k].l)}</span>`).join("")+`<span class="muted">Arbeitsstand = Fortschritt % der bewerteten Teilaufgaben</span>`;
+ const gaps=[];for(const a of data.areas)for(const t of a.tasks)for(const s of t.subs)if(rated(s)&&IG[s.ig].v===0&&s.p>=50)gaps.push({a,t,s});
+ gaps.sort((x,y)=>y.s.p-x.s.p||(x.s.prio>y.s.prio?1:-1));
+ $("#igGap").innerHTML=gaps.map(({a,t,s})=>`<div class="gap" data-goto="${a.id}" data-gotask="${t.id}" data-gosub="${s.id}"><span class="pv">${s.p}%</span>${igBadge(s)}<span class="badge p${s.prio}">${s.prio}</span><span class="gt">${esc(s.t)}</span><span class="muted">· ${esc(t.t)}</span></div>`).join("")||`<div class="muted">keine</div>`;
+ const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");const by={};for(const s of mustOpen)by[s.ig]=(by[s.ig]||0)+1;
+ $("#igTodo").innerHTML=`<div class="note" style="margin-bottom:6px">${mustOpen.length} Must-Teilaufgaben sind noch nicht voll im Spiel:</div>`+
+  ["teil","code","konzept","fehlt"].map(k=>`<div class="prow" style="cursor:pointer" data-igfilter="${k}"><span>${`<span class="ig ig-${k}">${esc(IG[k].s)}</span>`}</span><div class="bar"><i style="width:${mustOpen.length?(by[k]||0)/mustOpen.length*100:0}%;background:${IG[k].c}"></i></div><span class="cnt">${by[k]||0}</span></div>`).join("")+
+  `<div class="note" style="margin-top:8px">Klick auf eine Zeile filtert die Liste unten. „nur Code“ heißt: gebaut, aber im Spiel nicht erreichbar (Testwelt, Schalter aus, offener PR, Datei nicht eingebunden).</div>`;
 }
 
 function subRow(a,t,s){
@@ -479,9 +551,9 @@ function subRow(a,t,s){
  const dueCls=s.due&&s.p<100&&daysTo(s.due)<0?"late":"";
  const isx=issues[s.iss];const issLink=s.iss?`<a class="iss ${isx?(isx.state==="closed"?"iss-c":"iss-o"):""}" href="https://github.com/${esc(cfg.repo)}/issues/${encodeURIComponent(s.iss)}" target="_blank" rel="noopener" title="${isx?esc((isx.pr?"Pull Request ":"Issue ")+(isx.state==="closed"?(isx.pr?"abgeschlossen: ":"geschlossen: "):"offen: ")+isx.title):"auf GitHub"}">${isx&&isx.pr?"PR ":""}#${esc(s.iss)}${isx?(isx.state==="closed"?" ✓":" ●"):""}</a>`:"";
  return `<tr data-sub="${s.id}">
- <td class="c-t"><div class="sub-t">${st==="done"?'<span style="color:var(--done)">✓</span>':""}<span>${esc(s.t)}</span>${s.blk?'<span class="badge blk" title="Release-Blocker">Blocker</span>':""}${issLink}${s.due?`<span class="due ${dueCls}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:""}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:""}
+ <td class="c-t"><div class="sub-t">${st==="done"?'<span style="color:var(--done)">✓</span>':""}<span>${esc(s.t)}</span>${igBadge(s)}${s.blk?'<span class="badge blk" title="Release-Blocker">Blocker</span>':""}${issLink}${s.due?`<span class="due ${dueCls}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:""}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:""}${s.ign?`<div class="ign"><b>Im Spiel:</b> ${esc(s.ign)}</div>`:""}
   ${s.upd?`<div class="note">geändert ${new Date(s.upd.at).toLocaleDateString("de-DE")} von ${esc(s.upd.by)}</div>`:""}
-  <div class="edit-only">${editing?subEditor(s):`<div class="row-actions"><div class="seg">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</div><button class="btn sm" data-act="editSub" data-id="${s.id}">Details</button></div>`}</div></td>
+  <div class="edit-only">${editing?subEditor(s):`<div class="row-actions"><div class="seg">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</div><div class="seg igseg" title="Im Spiel">${IG_ORDER.map(k=>`<button data-act="setIg" data-id="${s.id}" data-v="${k}" class="${s.ig===k?"on":""}" title="${esc(IG[k].l)}">${esc(IG[k].s)}</button>`).join("")}</div><button class="btn sm" data-act="editSub" data-id="${s.id}">Details</button></div>`}</div></td>
  <td class="c-pr"><span class="badge p${s.prio}" title="${PRIO[s.prio]}">${s.prio}</span> <span class="cnt" title="Aufwand">${WLAB[s.w]||s.w}</span></td>
  <td class="c-o">${whoBadge(s.o)}</td>
  <td class="c-p"><div class="pcell"><div class="bar mini"><i style="width:${s.p}%;background:${st==="done"?"var(--done)":"var(--wip)"}"></i></div><span class="pv">${s.p}%</span></div></td></tr>`}
@@ -496,6 +568,8 @@ function subEditor(s){
   <label>Issue-Nr.<input class="ed i" data-id="${s.id}" data-f="iss" value="${esc(s.iss)}"></label>
   <label>fällig<input class="ed d" type="date" data-id="${s.id}" data-f="due" value="${esc(s.due)}"></label>
   <label>Release-Blocker<input type="checkbox" data-id="${s.id}" data-f="blk" ${s.blk?"checked":""}></label>
+  <label>Im Spiel<select class="ed s" data-id="${s.id}" data-f="ig"><option value="" ${rated(s)?"":"selected"}>nicht bewertet</option>${IG_ORDER.map(k=>`<option value="${k}" ${s.ig===k?"selected":""}>${esc(IG[k].l)}</option>`).join("")}</select></label>
+  <label style="grid-column:1/-1">Im Spiel – Nachweis/Grund<input class="ed n" data-id="${s.id}" data-f="ign" value="${esc(s.ign||"")}"></label>
   <label style="grid-column:1/-1">Notiz<input class="ed n" data-id="${s.id}" data-f="note" value="${esc(s.note)}"></label>
   <div class="row-actions" style="grid-column:1/-1"><button class="btn sm pri" data-act="closeEd">Fertig</button><button class="btn sm x" data-act="delSub" data-id="${s.id}">Teilaufgabe löschen</button></div></div>`}
 
@@ -530,11 +604,14 @@ const confirmBox=async(text,okLabel)=>!!(await ask("Bitte bestätigen",[{text}],
 document.addEventListener("click",async e=>{
  const tg=e.target.closest("[data-toggle]");if(tg&&!e.target.closest("input,select,button,a")){const id=tg.dataset.toggle;ui.open[id]=!ui.open[id];saveUI();tg.parentElement.classList.toggle("open");return}
  const bt=e.target.closest("[data-bars]");if(bt){ui.bars=ui.bars||{};ui.bars[bt.dataset.bars]=!ui.bars[bt.dataset.bars];saveUI();render();return}
- const go=e.target.closest("[data-goto]");if(go){const id=go.dataset.goto,tid=go.dataset.gotask;ui.open[id]=true;if(tid)ui.open[tid]=true;saveUI();renderList();const el=$(tid?"#task-"+tid:"#area-"+id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
+ const go=e.target.closest("[data-goto]");if(go){const id=go.dataset.goto,tid=go.dataset.gotask,sid=go.dataset.gosub;ui.open[id]=true;if(tid)ui.open[tid]=true;saveUI();renderList();const el=(sid&&$(`tr[data-sub="${sid}"]`))||$(tid?"#task-"+tid:"#area-"+id);if(el)el.scrollIntoView({behavior:"smooth",block:sid?"center":"start"});return}
+ const ia=e.target.closest("[data-igarea]");if(ia){$("#fArea").value=ia.dataset.igarea;$("#fIg").value="notok";renderList();$("#fQ").scrollIntoView({behavior:"smooth",block:"start"});return}
+ const ifl=e.target.closest("[data-igfilter]");if(ifl){$("#fArea").value="";$("#fPrio").value="M";$("#fIg").value=ifl.dataset.igfilter;renderList();$("#fQ").scrollIntoView({behavior:"smooth",block:"start"});return}
  const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id;
  const f=id?findNode(data,id):null;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
  switch(act){
   case"setP":{if(!f)return;const v=+b.dataset.v;if(f.node.p===v)return;commit({k:"set",id,f:{p:v,upd:stamp}},`${f.node.t}: ${f.node.p} → ${v} %`);break}
+  case"setIg":{if(!f)return;const v=b.dataset.v===f.node.ig?"":b.dataset.v;commit({k:"set",id,f:{ig:v,igAt:todayISO(),igBy:me,upd:stamp}},`${f.node.t}: im Spiel → ${v?IG[v].l:"nicht bewertet"}`);break}
   case"editSub":ui.editSub=id;renderList();break;
   case"closeEd":ui.editSub=null;renderList();break;
   case"delSub":if(await confirmBox("Teilaufgabe „"+f.node.t+"“ löschen?","Löschen"))commit({k:"del",id},"gelöscht: "+f.node.t);break;
@@ -551,18 +628,22 @@ document.addEventListener("change",e=>{
  const el=e.target;const me=personName(cfg.user);const stamp={by:me,at:new Date().toISOString()};
  if(el.dataset.id&&el.dataset.f){const f=findNode(data,el.dataset.id);if(!f)return;const k=el.dataset.f;let v=el.type==="checkbox"?el.checked:el.value;
   if(k==="p")v=Math.max(0,Math.min(100,Math.round(+v||0)));if(k==="w")v=+v;if(k==="iss")v=String(v).replace(/^#/,"").trim();
-  if(f.node[k]===v)return;const old=f.node[k];commit({k:"set",id:el.dataset.id,f:{[k]:v,upd:stamp}},`${f.node.t}: ${k==="p"?old+" → "+v+" %":k==="o"?"Person → "+personName(v):k+" geändert"}`);return}
+  if((f.node[k]??"")===v)return;const old=f.node[k];const fl={[k]:v,upd:stamp};if(k==="ig"||k==="ign"){fl.igAt=todayISO();fl.igBy=me}
+  const what=k==="p"?old+" → "+v+" %":k==="o"?"Person → "+personName(v):k==="ig"?"im Spiel → "+(IG[v]?IG[v].l:"nicht bewertet"):k==="ign"?"Nachweis im Spiel geändert":k+" geändert";
+  commit({k:"set",id:el.dataset.id,f:fl},`${f.node.t}: ${what}`);return}
  if(el.dataset.ms){const f=findNode(data,el.dataset.ms);const k=el.dataset.f;const v=el.type==="checkbox"?el.checked:el.value;commit({k:"set",id:el.dataset.ms,f:{[k]:v}},"Meilenstein "+f.node.t+" geändert");return}
  if(el.dataset.taskT){const f=findNode(data,el.dataset.taskT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Bereich umbenannt: "+el.value);return}
  if(el.dataset.areaT){const f=findNode(data,el.dataset.areaT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Gewerk umbenannt: "+el.value);return}
  if(el.dataset.areaLane){commit({k:"set",id:el.dataset.areaLane,f:{lane:el.value}},"Gewerk: Zuständigkeit geändert");return}
 });
-["#fQ","#fArea","#fWho","#fPrio","#fStat","#fBlk"].forEach(s=>$(s).addEventListener(s==="#fQ"?"input":"change",renderList));
+["#fQ","#fArea","#fWho","#fPrio","#fStat","#fIg","#fBlk"].forEach(s=>$(s).addEventListener(s==="#fQ"?"input":"change",renderList));
 $("#bMine").onclick=()=>{$("#fWho").value=cfg.user;renderList()};
-$("#bReset2").onclick=()=>{$("#fQ").value="";$("#fArea").value="";$("#fWho").selectedIndex=0;$("#fPrio").value="";$("#fStat").value="";$("#fBlk").checked=false;renderList()};
+$("#bReset2").onclick=()=>{$("#fQ").value="";$("#fArea").value="";$("#fWho").selectedIndex=0;$("#fPrio").value="";$("#fStat").value="";$("#fIg").value="";$("#fBlk").checked=false;renderList()};
 $("#bOpenAll").onclick=()=>{for(const a of data.areas){ui.open[a.id]=true;for(const t of a.tasks)ui.open[t.id]=true}saveUI();renderList()};
 $("#bCloseAll").onclick=()=>{ui.open={};saveUI();renderList()};
-$("#bEdit").onclick=()=>{document.body.classList.toggle("editing");$("#bEdit").classList.toggle("on");if(!document.body.classList.contains("editing")){ui.editSub=null;renderList()}};
+$("#bEdit").onclick=()=>{document.body.classList.toggle("editing");$("#bEdit").classList.toggle("on");if(!document.body.classList.contains("editing")){ui.editSub=null}render()};
+document.addEventListener("focusout",()=>{if(deferRender)setTimeout(()=>{if(deferRender&&!isTyping()){deferRender=false;render()}},0)});
+window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue=""}});
 $("#bSync").onclick=()=>{if(useRemote()){loadRemote();loadIssues(true)}else openSettings()};
 $("#bExport").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="wollhorn-progress-"+todayISO()+".json";a.click()};
 $("#fImport").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!d.areas||d.schema!==3)throw new Error("keine Tracker-Datei in diesem Format");if(!(await confirmBox("Die importierte Datei ersetzt den kompletten Stand"+(useRemote()&&remoteOK?" – auch auf GitHub für alle":"")+". Weiter?","Importieren")))return;
@@ -580,7 +661,7 @@ $("#sTest").onclick=async()=>{const old=cfg;cfg=Object.assign({},cfg,readSetting
   const perm=j.permissions||{};const g=await ghGet();$("#sMsg").textContent="OK: "+j.full_name+(perm.push?" · Schreibrecht vorhanden":" · nur Lesen!")+(g.missing?" · Datendatei noch nicht angelegt":" · Datendatei gefunden")}
  catch(e){$("#sMsg").textContent="Fehler: "+e.message}cfg=old};
 $("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value==="save"){const n=readSettings();const changedSrc=n.token!==cfg.token||n.repo!==cfg.repo||n.branch!==cfg.branch||n.path!==cfg.path;cfg=Object.assign(cfg,n);saveCfg();
- if(changedSrc){sha=null;pending=[];remoteOK=false}render();if(useRemote())loadRemote(true);else{setPill("lokal","warn");showBanner("")}startPoll()}});
+ if(changedSrc){sha=null;pending=[];remoteOK=false;restorePending()}render();if(useRemote())loadRemote(true);else{setPill("lokal","warn");showBanner("")}startPoll()}});
 
 // ---------- Init ----------
 (function init(){
@@ -590,7 +671,7 @@ $("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value===
  try{data=JSON.parse(lsGet(LS.data)||"null")}catch(e){data=null}
  if(!data||!data.areas||data.schema!==3)data=buildSeed();
  normalize();snapshot(data);render();
- if(useRemote()){loadRemote(true);startPoll();setInterval(()=>{if(!document.hidden)loadIssues()},310000)}
+ if(useRemote()){restorePending();loadRemote(true);startPoll();setInterval(()=>{if(!document.hidden)loadIssues()},310000)}
  else if(PUBLIC_BUILD){document.body.classList.add("view");setPill("nicht verbunden","warn");$("#bSet").classList.remove("ro-hide");
   showBanner(`<b>Einmal einrichten:</b> Einstellungen → Name wählen → GitHub-Token einfügen → Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
  else{setPill("lokal · nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle drei denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}

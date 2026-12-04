@@ -13,4 +13,4 @@ Dieses Repo enthält nur das Programm. Es enthält keine Projektdaten. Die Daten
 Der Token bleibt nur in deinem Browser.
 
 ## Neue Version
-Quelle ist `tools/tracker/public/index.html` im privaten Repo. Neue Version: dort ändern, dann hier `index.html` ersetzen. Die Seite aktualisiert sich nach ca. 1 Minute, die Daten bleiben unberührt.
+Quelle ist `tools/tracker/public/index.html` im privaten Repo. Neue Version: dort ändern, dann hier `index.html` und `version.txt` ersetzen. Die Seite aktualisiert sich nach ca. 1 Minute; wer eine ältere Fassung offen hat, bekommt oben einen Hinweis. Die Daten bleiben unberührt.
