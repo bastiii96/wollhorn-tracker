@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.5.1";
+const TRACKER_VERSION="2.5.2";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -619,10 +619,12 @@ function ghSync(){
    if(s.p>=100)continue;
    // 3) Work state from open pull requests: draft = in Arbeit, ready = zur Prüfung. Manual states win.
    const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
-   const pOk=p&&String(s.ghPrX)!==String(p.n)&&!(String(s.ghPr)===String(p.n)&&s.ghPrU&&(p.upd||"")<s.ghPrU);
+   // fetchedAt: when this tab loaded its GitHub data. ghPrAt/ghPrXAt: when the tab that set/cleared the PR loaded its data.
+   const fetchedAt=new Date(liveFetched).toISOString();
+   const pOk=p&&!(String(s.ghPrX)===String(p.n)&&(p.upd||"")<=(s.ghPrXAt||""))&&!(String(s.ghPr)===String(p.n)&&s.ghPrU&&(p.upd||"")<s.ghPrU);
    if(p&&!pOk){}
-   else if(p){const want=p.draft?"doing":"review";if(mine&&!(String(s.ghPr)===String(p.n)&&s.st===want)){set(s,{st:want,stAt:now,ghPr:p.n,ghSt:want,ghPrU:p.upd||""});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}}
-   else if(s.ghPr){const f={ghPr:"",ghSt:"",ghPrX:s.ghPr};if(mine&&s.st)f.st="";set(s,f);if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}
+   else if(p){const want=p.draft?"doing":"review";if(mine&&!(String(s.ghPr)===String(p.n)&&s.st===want)){set(s,{st:want,stAt:now,ghPr:p.n,ghSt:want,ghPrU:p.upd||"",ghPrAt:fetchedAt,ghPrX:"",ghPrXAt:""});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}}
+   else if(s.ghPr&&fetchedAt>=(s.ghPrAt||"")){const f={ghPr:"",ghSt:"",ghPrX:s.ghPr,ghPrXAt:fetchedAt};if(mine&&s.st)f.st="";set(s,f);if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}
    if(!i||i.pr||i.state!=="open")continue;
    // 4) Progress. A changed checklist in the issue sets the value (max 95 % while open); PR stages only raise it.
    let target=s.p;const ck=i.ck;
