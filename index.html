@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.4.0";
+const TRACKER_VERSION="2.5.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -579,34 +579,51 @@ function ghBackfill(){
   return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
    note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+", älteres Issue). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
  return items}
+// Checklist in an issue body ("- [x] done", "- [ ] open") -> [done,total] or null.
+function ghChecklist(body){const b=body||"";const all=b.match(/^\s*[-*] \[[ xX]\]/gm);if(!all)return null;return[(b.match(/^\s*[-*] \[[xX]\]/gm)||[]).length,all.length]}
+// Minimum progress per GitHub stage; override in data.meta.ghFloor.
+const GH_FLOOR_DEF={draft:25,ready:60,merged:80};
 function ghSync(){
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!live.at)return;
  const err=live.err||{};if(err.issues||err.prs)return;
  const iss=live.issues||{};if(!Object.keys(iss).length)return;
- const ops=[],msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};
- if(!data.meta.ghBackfill){const items=ghBackfill();ops.push({k:"issimp",mark:+data.meta.issMark||0,items},{k:"meta",f:{ghBackfill:todayISO()}});
-  if(items.length){commit(ops.splice(0),"GitHub: "+items.length+" ältere offene Issues übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")")}else for(const op of ops.splice(0))commitQuiet(op)}
+ const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];
+ // Every op is applied at once, so later rules see earlier results; commit replays them (all idempotent).
+ const put=op=>{applyOp(data,op);ops.push(op)};
+ if(!data.meta.ghBackfill){const items=ghBackfill();put({k:"issimp",mark:+data.meta.issMark||0,items});put({k:"meta",f:{ghBackfill:todayISO()}});
+  if(items.length)commit(ops,"GitHub: "+items.length+" ältere offene Issues übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")");else for(const op of ops)commitQuiet(op);ops=[]}
  const byIss={};for(const x of eachSub(data))if(x.s.iss)(byIss[String(x.s.iss)]||(byIss[String(x.s.iss)]=[])).push(x.s);
- // Issue state changes since the last sync. The first sighting is only recorded, never acted on.
+ const set=(s,f)=>put({k:"set",id:s.id,f:Object.assign(f,{upd:by})});
+ // 1) Issue closed or reopened since the last sync. The first sighting is only recorded.
  const seen=data.meta.ghSeen||{},seenUpd={};
  for(const [n,subs] of Object.entries(byIss)){const i=iss[n];if(!i||i.pr)continue;const cur=ghIssState(i),prev=seen[n];
   if(prev===cur)continue;seenUpd[n]=cur;if(prev===undefined)continue;
-  if(cur==="c"&&subs.length===1&&subs[0].p<100){const s=subs[0];
-   ops.push({k:"set",id:s.id,f:{p:100,doneAt:now,st:"",ghDone:s.p,ghPr:"",ghSt:"",upd:by}});msg.push("#"+n+" geschlossen → "+s.t+" fertig")}
-  if(cur==="o"&&prev!=="o")for(const s of subs)if(s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){
-   ops.push({k:"set",id:s.id,f:{p:+s.ghDone||0,doneAt:"",ghDone:"",upd:by}});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
- if(Object.keys(seenUpd).length)ops.push({k:"meta",f:{ghSeen:seenUpd}});
- // Open pull requests: draft = "in Arbeit", ready = "zur Prüfung". Manual states win.
+  if(cur==="c"&&subs.length===1&&subs[0].p<100){const s=subs[0];set(s,{p:100,doneAt:now,st:"",ghDone:s.p,ghPr:"",ghSt:""});msg.push("#"+n+" geschlossen → "+s.t+" fertig")}
+  if(cur==="o"&&prev!=="o")for(const s of subs)if(s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){set(s,{p:+s.ghDone||0,doneAt:"",ghDone:""});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
+ if(Object.keys(seenUpd).length)put({k:"meta",f:{ghSeen:seenUpd}});
  const prBy={};for(const p of live.prs||[])for(const r of [String(p.n),...(p.refs||[])]){const o=prBy[r];if(!o||(o.draft&&!p.draft))prBy[r]=p}
- for(const [n,subs] of Object.entries(byIss))for(const s of subs){if(s.p>=100)continue;const p=prBy[n];
-  const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
-  if(p){const want=p.draft?"doing":"review";if(!mine||(String(s.ghPr)===String(p.n)&&s.st===want))continue;
-   const f={st:want,stAt:now,ghPr:p.n,ghSt:want,upd:by};const who=ghPerson(p.user);if(who&&(!s.o||s.o==="A"||s.o==="B")&&s.o!==who){f.o=who;f.oPrev=s.o||""}
-   ops.push({k:"set",id:s.id,f});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}
-  else if(s.ghPr){const f={ghPr:"",ghSt:"",upd:by};if(mine&&s.st)f.st="";ops.push({k:"set",id:s.id,f});if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}}
+ const mergedBy={};for(const p of live.merged||[])for(const r of [String(p.n),...(p.refs||[])])if(!mergedBy[r])mergedBy[r]=p;
+ const floor=Object.assign({},GH_FLOOR_DEF,data.meta.ghFloor||{});
+ for(const [n,subs] of Object.entries(byIss)){const i=iss[n];const p=prBy[n],m=mergedBy[n];
+  for(const s of subs){
+   // 2) Person. GitHub assignee wins whenever it changes; otherwise the PR author fills an empty or agent task.
+   const asg=i&&!i.pr?(i.assg||[]).map(ghPerson).find(Boolean)||"":"";
+   if(asg&&s.ghA!==asg){const f={ghA:asg};if(s.o!==asg){f.o=asg;f.oPrev=s.o||"";msg.push(s.t+" → "+personName(asg)+" (zugewiesen auf GitHub)")}set(s,f)}
+   else if(!asg){const author=ghPerson((p||m||{}).user);if(author&&s.o!==author&&(!s.o||!HUMANS(s.o))){set(s,{o:author,oPrev:s.o||""});msg.push(s.t+" → "+personName(author)+" (PR #"+(p||m).n+")")}}
+   if(s.p>=100)continue;
+   // 3) Work state from open pull requests: draft = in Arbeit, ready = zur Prüfung. Manual states win.
+   const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
+   if(p){const want=p.draft?"doing":"review";if(mine&&!(String(s.ghPr)===String(p.n)&&s.st===want)){set(s,{st:want,stAt:now,ghPr:p.n,ghSt:want});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}}
+   else if(s.ghPr){const f={ghPr:"",ghSt:""};if(mine&&s.st)f.st="";set(s,f);if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}
+   if(!i||i.pr||i.state!=="open")continue;
+   // 4) Progress. A changed checklist in the issue sets the value (max 95 % while open); PR stages only raise it.
+   let target=s.p;const ck=i.ck;
+   if(ck&&ck[1]){const r=Math.min(95,Math.round(ck[0]/ck[1]*100));if(s.ghCk!==r){if(s.ghCk!==undefined||r>s.p)target=r;set(s,{ghCk:r})}}
+   const fl=p?(p.draft?floor.draft:floor.ready):m?floor.merged:0;if(fl>target)target=fl;
+   if(target!==s.p){set(s,{p:target});msg.push(s.t+" → "+target+" %")}}}
  if(!ops.length)return;
  if(msg.length)commit(ops,"GitHub-Abgleich: "+msg.slice(0,3).join("; ")+(msg.length>3?" (+"+(msg.length-3)+")":""));
- else for(const op of ops)commitQuiet(op)}
+ else{for(const op of ops){pending.push(op)}savePending();saveLocal();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}}
 // Mark-only update without toast and log entry.
 function commitQuiet(op){if(VIEW_ONLY)return;applyOp(data,op);saveLocal();if(useRemote()){pending.push(op);savePending();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}}
 async function loadLive(force){
@@ -614,10 +631,10 @@ async function loadLive(force){
  const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
  await Promise.all([
   part("issues",async()=>{const map={};for(let pg=1;pg<=10;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&page="+pg);
-    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||""};if(j.length<100)break}
+    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||"",assg:(it.assignees||[]).map(a=>a.login),ck:ghChecklist(it.body)};if(j.length<100)break}
    live.issues=map}),
   part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name),refs:prRefs(p)}))}),
-  part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref}))}),
+  part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref,refs:prRefs(p)}))}),
   part("runs",async()=>{const j=await getJSON("/actions/runs?branch=main&per_page=8");live.runs=(j.workflow_runs||[]).map(r=>({id:r.id,name:r.name,status:r.status,concl:r.conclusion,at:r.created_at,sha:(r.head_sha||"").slice(0,7),url:r.html_url,ev:r.event}))}),
   part("artifacts",async()=>{const j=await getJSON("/actions/artifacts?per_page=30");live.artifacts=(j.artifacts||[]).filter(a=>!a.expired).map(a=>({name:a.name,at:a.created_at,run:a.workflow_run&&a.workflow_run.id,branch:a.workflow_run&&a.workflow_run.head_branch,sha:a.workflow_run&&(a.workflow_run.head_sha||"").slice(0,7),size:a.size_in_bytes}))}),
   part("commits",async()=>{const j=await getJSON("/commits?sha=main&per_page=12");live.commits=j.map(c=>({sha:c.sha.slice(0,7),msg:(c.commit.message||"").split("\n")[0],at:c.commit.committer&&c.commit.committer.date,who:(c.author&&c.author.login)||(c.commit.author&&c.commit.author.name)}))}),
