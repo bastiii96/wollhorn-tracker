@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.3.0";
+const TRACKER_VERSION="2.4.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -505,7 +505,7 @@ async function loadRemote(){
   if(g.sha!==sha){ if(pending.length){const merged=g.data;for(const op of pending)applyOp(merged,op);data=merged}else data=g.data; sha=g.sha; normalize(); saveLocal(); renderSafe(); }
   showBanner("");
   if(pending.length){setPill(pendingCount()+" ungespeichert","warn");sync()}else okPill();
-  if(live.at)try{autoImportIssues()}catch(e){console.warn("issue import",e)}
+  if(live.at){try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}}
  }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben im Browser und werden nachgeholt.","err")}
 }
 async function createRemote(){
@@ -558,6 +558,55 @@ function autoImportIssues(){
   return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
    note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+"). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
  commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")")}
+// ---- GitHub sync (2.4): runs in the browser of whoever has the tracker open, no server, no AI. ----
+// GitHub login -> tracker person. Extra or changed logins: data.meta.ghLogins {"login":"K"}.
+const GH_PEOPLE={"joshuaschuster30-gif":"J","bastiii96":"S","He1zungAuf5":"M"};
+const ghPerson=l=>(data.meta.ghLogins||{})[l]||GH_PEOPLE[l]||"";
+// Issues a pull request works on: branch "<lane>/<nr>-name" and "closes/fixes/refs #nr" in title or body.
+function prRefs(p){const r=new Set();const m=/^[a-z]+\/(\d+)[-_]/i.exec((p.head&&p.head.ref)||"");if(m)r.add(m[1]);
+ const txt=(p.title||"")+"\n"+(p.body||"");for(const x of txt.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+#(\d+)/gi))r.add(x[1]);return[...r]}
+const ghIssState=i=>i.state==="closed"?(i.reason==="not_planned"?"x":"c"):"o";
+// Where tracker and GitHub disagree and nobody confirmed it yet (shown as a review list).
+function ghMismatch(s){const i=s.iss&&live.issues&&live.issues[s.iss];if(!i||i.pr)return"";const st=ghIssState(i);if(s.ghAck===st)return"";
+ if(st!=="o"&&s.p<100)return st==="x"?"Issue ohne Umsetzung geschlossen":"Issue geschlossen, Aufgabe nicht fertig";
+ if(st==="o"&&s.p>=100)return"Aufgabe fertig, Issue noch offen";return""}
+// Old open issues that are not in the tracker yet: imported once (2.3 only imports new numbers).
+function ghBackfill(){
+ const linked=new Set();for(const x of eachSub(data))if(x.s.iss)linked.add(String(x.s.iss));
+ const old=Object.values(live.issues).filter(i=>!i.pr&&i.state==="open"&&!linked.has(String(i.n))).sort((a,b)=>a.n-b.n);
+ const items=old.map(i=>{const L=i.labels||[];const pl=issueArea(L);
+  const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
+   note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+", älteres Issue). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
+ return items}
+function ghSync(){
+ if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!live.at)return;
+ const err=live.err||{};if(err.issues||err.prs)return;
+ const iss=live.issues||{};if(!Object.keys(iss).length)return;
+ const ops=[],msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};
+ if(!data.meta.ghBackfill){const items=ghBackfill();ops.push({k:"issimp",mark:+data.meta.issMark||0,items},{k:"meta",f:{ghBackfill:todayISO()}});
+  if(items.length){commit(ops.splice(0),"GitHub: "+items.length+" ältere offene Issues übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")")}else for(const op of ops.splice(0))commitQuiet(op)}
+ const byIss={};for(const x of eachSub(data))if(x.s.iss)(byIss[String(x.s.iss)]||(byIss[String(x.s.iss)]=[])).push(x.s);
+ // Issue state changes since the last sync. The first sighting is only recorded, never acted on.
+ const seen=data.meta.ghSeen||{},seenUpd={};
+ for(const [n,subs] of Object.entries(byIss)){const i=iss[n];if(!i||i.pr)continue;const cur=ghIssState(i),prev=seen[n];
+  if(prev===cur)continue;seenUpd[n]=cur;if(prev===undefined)continue;
+  if(cur==="c"&&subs.length===1&&subs[0].p<100){const s=subs[0];
+   ops.push({k:"set",id:s.id,f:{p:100,doneAt:now,st:"",ghDone:s.p,ghPr:"",ghSt:"",upd:by}});msg.push("#"+n+" geschlossen → "+s.t+" fertig")}
+  if(cur==="o"&&prev!=="o")for(const s of subs)if(s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){
+   ops.push({k:"set",id:s.id,f:{p:+s.ghDone||0,doneAt:"",ghDone:"",upd:by}});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
+ if(Object.keys(seenUpd).length)ops.push({k:"meta",f:{ghSeen:seenUpd}});
+ // Open pull requests: draft = "in Arbeit", ready = "zur Prüfung". Manual states win.
+ const prBy={};for(const p of live.prs||[])for(const r of [String(p.n),...(p.refs||[])]){const o=prBy[r];if(!o||(o.draft&&!p.draft))prBy[r]=p}
+ for(const [n,subs] of Object.entries(byIss))for(const s of subs){if(s.p>=100)continue;const p=prBy[n];
+  const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
+  if(p){const want=p.draft?"doing":"review";if(!mine||(String(s.ghPr)===String(p.n)&&s.st===want))continue;
+   const f={st:want,stAt:now,ghPr:p.n,ghSt:want,upd:by};const who=ghPerson(p.user);if(who&&(!s.o||s.o==="A"||s.o==="B")&&s.o!==who){f.o=who;f.oPrev=s.o||""}
+   ops.push({k:"set",id:s.id,f});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}
+  else if(s.ghPr){const f={ghPr:"",ghSt:"",upd:by};if(mine&&s.st)f.st="";ops.push({k:"set",id:s.id,f});if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}}
+ if(!ops.length)return;
+ if(msg.length)commit(ops,"GitHub-Abgleich: "+msg.slice(0,3).join("; ")+(msg.length>3?" (+"+(msg.length-3)+")":""));
+ else for(const op of ops)commitQuiet(op)}
 // Mark-only update without toast and log entry.
 function commitQuiet(op){if(VIEW_ONLY)return;applyOp(data,op);saveLocal();if(useRemote()){pending.push(op);savePending();clearTimeout(saveT);saveT=setTimeout(sync,remoteOK?1200:300)}}
 async function loadLive(force){
@@ -565,9 +614,9 @@ async function loadLive(force){
  const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
  await Promise.all([
   part("issues",async()=>{const map={};for(let pg=1;pg<=10;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&page="+pg);
-    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at};if(j.length<100)break}
+    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||""};if(j.length<100)break}
    live.issues=map}),
-  part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name)}))}),
+  part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name),refs:prRefs(p)}))}),
   part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref}))}),
   part("runs",async()=>{const j=await getJSON("/actions/runs?branch=main&per_page=8");live.runs=(j.workflow_runs||[]).map(r=>({id:r.id,name:r.name,status:r.status,concl:r.conclusion,at:r.created_at,sha:(r.head_sha||"").slice(0,7),url:r.html_url,ev:r.event}))}),
   part("artifacts",async()=>{const j=await getJSON("/actions/artifacts?per_page=30");live.artifacts=(j.artifacts||[]).filter(a=>!a.expired).map(a=>({name:a.name,at:a.created_at,run:a.workflow_run&&a.workflow_run.id,branch:a.workflow_run&&a.workflow_run.head_branch,sha:a.workflow_run&&(a.workflow_run.head_sha||"").slice(0,7),size:a.size_in_bytes}))}),
@@ -577,7 +626,7 @@ async function loadLive(force){
   part("version",async()=>{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}else v=(await getText("tools/tracker/version.txt")).trim();
    const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return(p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null})
  ]);
- live.err=err;live.at=Date.now();liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}renderSafe();
+ live.err=err;live.at=Date.now();liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}renderSafe();
 }
 function parseDecisions(md){
  const rows=md.split("\n").filter(l=>/^\|\s*[DV]-\d+/.test(l)).map(l=>l.split("|").slice(1,-1).map(c=>c.trim()));
@@ -659,7 +708,8 @@ function whoBadge(k,big){const p=person(k);return `<span class="who ${big?"big":
 const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?", geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
 const stBadge=s=>{const k=stateOf(s);return k==="open"?"":`<span class="st st-${k}" title="${k==="blocked"&&s.bln?esc("Grund: "+s.bln):k==="started"?"Fortschritt eingetragen, gerade arbeitet niemand aktiv daran":""}">${STATES[k].l}${k==="doing"&&s.stAt?" seit "+esc(fmtD(s.stAt)):""}</span>`};
 const prioChip=s=>`<span class="chip p${s.prio}" title="Priorität">${PRIO[s.prio]||s.prio}</span>`;
-function issLink(s){if(!s.iss)return"";const x=live.issues[s.iss];return `<a class="iss ${x?(x.state==="closed"?"iss-c":"iss-o"):""}" href="${ghUrl("/issues/"+encodeURIComponent(s.iss))}" target="_blank" rel="noopener" title="${x?esc((x.pr?"PR ":"Issue ")+(x.state==="closed"?"geschlossen: ":"offen: ")+x.title):"auf GitHub öffnen"}">${x&&x.pr?"PR ":""}#${esc(s.iss)}${x?(x.state==="closed"?" ✓":" ●"):""}</a>`}
+function issLink(s){if(!s.iss)return"";return issLink0(s)+(s.ghPr?` <a class="iss iss-o" href="${ghUrl("/pull/"+encodeURIComponent(s.ghPr))}" target="_blank" rel="noopener" title="offener Pull Request">PR #${esc(s.ghPr)}</a>`:"")}
+function issLink0(s){const x=live.issues[s.iss];return `<a class="iss ${x?(x.state==="closed"?"iss-c":"iss-o"):""}" href="${ghUrl("/issues/"+encodeURIComponent(s.iss))}" target="_blank" rel="noopener" title="${x?esc((x.pr?"PR ":"Issue ")+(x.state==="closed"?"geschlossen: ":"offen: ")+x.title):"auf GitHub öffnen"}">${x&&x.pr?"PR ":""}#${esc(s.iss)}${x?(x.state==="closed"?" ✓":" ●"):""}</a>`}
 const dueChip=s=>s.due?`<span class="due ${s.p<100&&daysTo(s.due)<0?"late":""}">bis ${wd(s.due)} ${fmtD(s.due)}</span>`:"";
 function bar(a,cls){return `<div class="bar ${cls||""}"><i class="d" style="width:${a.done}%"></i><i class="w" style="width:${a.wip}%"></i></div>`}
 function pbar(s){return `<div class="pcell"><div class="bar"><i style="width:${s.p}%;background:${s.p>=100?"var(--ok)":"var(--wip)"}"></i></div><span class="pv">${s.p}%</span></div>`}
@@ -756,7 +806,7 @@ function attention(){
  const rv=subs.filter(x=>stateOf(x.s)==="review");if(rv.length)add("✓","var(--enzian)",`${rv.length} warten auf Prüfung`,"Jemand anderes schaut drüber und meldet fertig.",rv.slice(0,4));
  const stale=subs.filter(x=>isActive(x.s)&&x.s.stAt&&daysTo(x.s.stAt)<=-5);if(stale.length)add("…","#b07d14",`${stale.length} seit über 5 Tagen „in Arbeit“`,"Noch aktiv? Sonst pausieren oder Hilfe holen.",stale.slice(0,4));
  const art=latestBuild();const ig=data.meta.igCheck||{};if(art&&ig.sha&&art.sha&&art.sha!==ig.sha)add("▶","var(--wolle)","Neuer Build seit der letzten Ingame-Prüfung",`Build ${esc(art.sha)} vom ${timeDE(art.at)} (Prüfung: ${esc(ig.sha)}). Spielen und im Reiter <a href="#game">Spielstand</a> aktualisieren.`);
- const closed=subs.filter(x=>{const i=live.issues[x.s.iss];return i&&i.state==="closed"&&!i.pr&&x.s.p<100});if(closed.length)add("#","#6f7d7a",`${closed.length} Issues geschlossen, Aufgabe nicht auf 100 %`,"Prüfen und abschließen, falls erledigt.",closed.slice(0,4));
+ const mis=subs.filter(x=>ghMismatch(x.s));if(mis.length)add("#","#6f7d7a",`${mis.length} Aufgaben passen nicht zu GitHub`,`Issue zu, Aufgabe nicht fertig, oder umgekehrt. <a href="#github">Prüfliste im Reiter GitHub</a>`,mis.slice(0,4));
  const free=subs.filter(x=>x.s.prio==="M"&&!x.s.o&&x.s.p<100&&x.s.due&&daysTo(x.s.due)<=7);if(free.length)add("?","#6f7d7a",`${free.length} fällige Must-Aufgaben ohne Person`,"Jemand muss sie übernehmen.",free.slice(0,4));
  if(newVersion)add("↻","var(--enzian)",`Neue Tracker-Version ${esc(newVersion)}`,PUBLIC_BUILD?"Seite neu laden (Strg+F5, am Handy neu öffnen). Eure Daten bleiben.":"Datei tools/tracker/index.html neu laden. Eure Daten bleiben.");
  return out}
@@ -1013,9 +1063,13 @@ function tabGithub(){
  const merged=(live.merged||[]).filter(p=>daysTo(p.at)>=-7);
  const labs=[["needs:joshua","wartet auf Joshua"],["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
  const list=arr=>arr.map(i=>`<div class="small"><a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)} <span class="note">${esc(ago(i.upd))}</span>${subByIss[i.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[i.n].s.id}">im Tracker</button>`:""}</div>`).join("");
- return pagehead("GitHub live","Was im Repo passiert: CI, Builds, Pull Requests, Issues und Commits. Nur lesen; lädt alle 5 Minuten neu.",`<button class="btn" data-act="liveNow">jetzt laden</button>`)+`
+ const mis=[...eachSub(data)].filter(x=>ghMismatch(x.s));
+ const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Abgleich prüfen (${mis.length})</h2><div class="note">Der Tracker gleicht sich beim Öffnen mit GitHub ab: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein geschlossenes Issue setzt die Aufgabe auf fertig. Hier steht nur, was nicht eindeutig ist, z.B. Sammel-Issues, die geschlossen wurden, bevor alles fertig war.</div>
+  <div class="rows" style="max-height:480px;overflow:auto;margin-top:8px">${mis.map(x=>`<div class="small" data-sub="${x.s.id}"><div class="row"><span class="tt ttl" data-goto-sub="${x.s.id}">${esc(x.s.t)}</span>${issLink(x.s)}<span class="pv">${x.s.p}%</span></div><div class="note">${esc(ghMismatch(x.s))} · ${esc(x.a.t)} / ${esc(x.t.t)}</div>
+   <div class="row" style="margin-top:4px">${x.s.p<100?`<button class="btn sm pri" data-act="done" data-id="${x.s.id}">fertig (100 %)</button>`:`<button class="btn sm" data-act="reopen" data-id="${x.s.id}">wieder öffnen</button>`}<button class="btn sm ghost" data-act="ghAck" data-id="${x.s.id}">passt so</button></div></div>`).join("")||`<div class="empty">Alles passt zusammen.</div>`}</div></div>`;
+ return pagehead("GitHub live","Was im Repo passiert: CI, Builds, Pull Requests, Issues und Commits. Lädt alle 5 Minuten neu und gleicht dabei die Aufgaben ab.",`<button class="btn" data-act="liveNow">jetzt laden</button>`)+`
  <div class="row note" style="margin-bottom:10px">GitHub-Daten ${live.at?esc(ago(live.at)):"noch nicht geladen"}, automatisch alle 5 Minuten.</div>
- <section class="kpis">
+ ${misHtml}<section class="kpis">
   <div class="kpi"><div class="l">CI auf main</div><div class="v ${last?(last.concl==="success"?"ok-c":"bad-c"):""}">${last?(last.concl==="success"?"grün":"rot"):"–"}</div><div class="s">${last?`${esc(timeDE(last.at))}, ${esc(last.sha)} <a href="${esc(last.url)}" target="_blank" rel="noopener">Lauf</a>`:""}</div></div>
   <div class="kpi"><div class="l">Neuester Windows-Build</div><div class="v" style="font-size:24px">${art?esc(art.sha):"–"}</div><div class="s">${art?`${esc(timeDE(art.at))} <a href="${ghUrl("/actions/runs/"+art.run)}" target="_blank" rel="noopener">Download</a>`:""}</div></div>
   <div class="kpi"><div class="l">Offene Pull Requests</div><div class="v">${prs.length}</div><div class="s">${prs.filter(p=>p.draft).length} Entwürfe, ${prs.filter(p=>-daysTo(p.created)>=2).length} älter als 2 Tage</div></div>
@@ -1188,6 +1242,7 @@ document.addEventListener("click",async e=>{
   case"unblock":commit({k:"set",id,f:subPatch(s,{st:s.o?"doing":"",bln:""})},`${s.t}: Blockade gelöst`);break;
   case"plus":{const v=Math.min(100,(Math.floor(s.p/25)+1)*25);commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
   case"done":commit({k:"set",id,f:subPatch(s,{p:100})},`${s.t}: fertig`);break;
+  case"ghAck":{const i=live.issues[s.iss];if(!i)return;commit({k:"set",id,f:{ghAck:ghIssState(i)}},`${s.t}: Abweichung zu GitHub #${s.iss} bestätigt`);break}
   case"reopen":commit({k:"set",id,f:subPatch(s,{p:75,st:""})},`${s.t}: wieder geöffnet`);break;
   case"edit":editSub(id);break;
   case"setP":{const v=+b.dataset.v;if(s.p===v)return;commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
