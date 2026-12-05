@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.5.0";
+const TRACKER_VERSION="2.5.1";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -456,6 +456,7 @@ function subPatch(s,f){
  const o=Object.assign({},f,{upd:stamp()});
  if("p" in f&&+f.p>=100&&s.p<100){o.doneAt=new Date().toISOString();o.st=""}
  if("p" in f&&+f.p<100&&s.p>=100)o.doneAt="";
+ if("p" in f)o.ghDone="";
  if("st" in f)o.stAt=new Date().toISOString();
  if("ig" in f||"ign" in f){o.igAt=todayISO();o.igBy=personName(cfg.user)}
  return o}
@@ -536,7 +537,7 @@ async function sync(){
 function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setInterval(()=>{if(syncing)return;if(pending.length)sync();else if(!document.hidden)loadRemote()},Math.max(15,+cfg.poll)*1000)}
 
 // ================= GitHub live data (PRs, issues, CI, builds, repo status) =================
-let liveBusy=false;
+let liveBusy=false,liveFetched=0;
 async function getJSON(p){const r=await api(p);if(!r.ok){const e=new Error(r.status===403||r.status===404?"kein Zugriff ("+r.status+")":"HTTP "+r.status);e.status=r.status;throw e}return r.json()}
 async function getText(path){const j=await getJSON("/contents/"+encPath(path)+"?ref=main&_="+Date.now());return b64d(j.content)}
 // New open GitHub issues become tasks automatically. Only numbers above meta.issMark count,
@@ -584,7 +585,8 @@ function ghChecklist(body){const b=body||"";const all=b.match(/^\s*[-*] \[[ xX]\
 // Minimum progress per GitHub stage; override in data.meta.ghFloor.
 const GH_FLOOR_DEF={draft:25,ready:60,merged:80};
 function ghSync(){
- if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!live.at)return;
+ // Only with GitHub data fetched by this page in the last 2 minutes, so an old tab cannot undo newer results.
+ if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!liveFetched||Date.now()-liveFetched>120000)return;
  const err=live.err||{};if(err.issues||err.prs)return;
  const iss=live.issues||{};if(!Object.keys(iss).length)return;
  const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];
@@ -595,9 +597,11 @@ function ghSync(){
  const byIss={};for(const x of eachSub(data))if(x.s.iss)(byIss[String(x.s.iss)]||(byIss[String(x.s.iss)]=[])).push(x.s);
  const set=(s,f)=>put({k:"set",id:s.id,f:Object.assign(f,{upd:by})});
  // 1) Issue closed or reopened since the last sync. The first sighting is only recorded.
+ // ghSeen[n] = {s: state, u: issue updated_at}; a transition counts only if this data is newer than the stored one.
  const seen=data.meta.ghSeen||{},seenUpd={};
- for(const [n,subs] of Object.entries(byIss)){const i=iss[n];if(!i||i.pr)continue;const cur=ghIssState(i),prev=seen[n];
-  if(prev===cur)continue;seenUpd[n]=cur;if(prev===undefined)continue;
+ for(const [n,subs] of Object.entries(byIss)){const i=iss[n];if(!i||i.pr)continue;const cur=ghIssState(i),sv=seen[n];
+  const prev=sv&&typeof sv==="object"?sv.s:sv,pu=sv&&typeof sv==="object"?sv.u||"":"";
+  if(prev===cur||(pu&&(i.upd||"")<pu))continue;seenUpd[n]={s:cur,u:i.upd||""};if(prev===undefined)continue;
   if(cur==="c"&&subs.length===1&&subs[0].p<100){const s=subs[0];set(s,{p:100,doneAt:now,st:"",ghDone:s.p,ghPr:"",ghSt:""});msg.push("#"+n+" geschlossen → "+s.t+" fertig")}
   if(cur==="o"&&prev!=="o")for(const s of subs)if(s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){set(s,{p:+s.ghDone||0,doneAt:"",ghDone:""});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
  if(Object.keys(seenUpd).length)put({k:"meta",f:{ghSeen:seenUpd}});
@@ -608,17 +612,21 @@ function ghSync(){
   for(const s of subs){
    // 2) Person. GitHub assignee wins whenever it changes; otherwise the PR author fills an empty or agent task.
    const asg=i&&!i.pr?(i.assg||[]).map(ghPerson).find(Boolean)||"":"";
-   if(asg&&s.ghA!==asg){const f={ghA:asg};if(s.o!==asg){f.o=asg;f.oPrev=s.o||"";msg.push(s.t+" → "+personName(asg)+" (zugewiesen auf GitHub)")}set(s,f)}
+   const iFresh=i&&!(s.ghIU&&(i.upd||"")<s.ghIU);
+   if(iFresh&&!asg&&s.ghA&&i&&!i.pr)set(s,{ghA:"",ghIU:i.upd||""});
+   if(iFresh&&asg&&s.ghA!==asg){const f={ghA:asg,ghIU:i.upd||""};if(s.o!==asg){f.o=asg;f.oPrev=s.o||"";msg.push(s.t+" → "+personName(asg)+" (zugewiesen auf GitHub)")}set(s,f)}
    else if(!asg){const author=ghPerson((p||m||{}).user);if(author&&s.o!==author&&(!s.o||!HUMANS(s.o))){set(s,{o:author,oPrev:s.o||""});msg.push(s.t+" → "+personName(author)+" (PR #"+(p||m).n+")")}}
    if(s.p>=100)continue;
    // 3) Work state from open pull requests: draft = in Arbeit, ready = zur Prüfung. Manual states win.
    const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
-   if(p){const want=p.draft?"doing":"review";if(mine&&!(String(s.ghPr)===String(p.n)&&s.st===want)){set(s,{st:want,stAt:now,ghPr:p.n,ghSt:want});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}}
-   else if(s.ghPr){const f={ghPr:"",ghSt:""};if(mine&&s.st)f.st="";set(s,f);if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}
+   const pOk=p&&String(s.ghPrX)!==String(p.n)&&!(String(s.ghPr)===String(p.n)&&s.ghPrU&&(p.upd||"")<s.ghPrU);
+   if(p&&!pOk){}
+   else if(p){const want=p.draft?"doing":"review";if(mine&&!(String(s.ghPr)===String(p.n)&&s.st===want)){set(s,{st:want,stAt:now,ghPr:p.n,ghSt:want,ghPrU:p.upd||""});msg.push(s.t+" → "+(want==="doing"?"in Arbeit":"zur Prüfung")+" (PR #"+p.n+")")}}
+   else if(s.ghPr){const f={ghPr:"",ghSt:"",ghPrX:s.ghPr};if(mine&&s.st)f.st="";set(s,f);if(f.st==="")msg.push(s.t+": PR #"+s.ghPr+" zu")}
    if(!i||i.pr||i.state!=="open")continue;
    // 4) Progress. A changed checklist in the issue sets the value (max 95 % while open); PR stages only raise it.
    let target=s.p;const ck=i.ck;
-   if(ck&&ck[1]){const r=Math.min(95,Math.round(ck[0]/ck[1]*100));if(s.ghCk!==r){if(s.ghCk!==undefined||r>s.p)target=r;set(s,{ghCk:r})}}
+   if(ck&&ck[1]&&!(s.ghIU&&(i.upd||"")<s.ghIU)){const r=Math.min(95,Math.round(ck[0]/ck[1]*100));if(s.ghCk!==r){if(s.ghCk!==undefined||r>s.p)target=r;set(s,{ghCk:r,ghIU:i.upd||""})}}
    const fl=p?(p.draft?floor.draft:floor.ready):m?floor.merged:0;if(fl>target)target=fl;
    if(target!==s.p){set(s,{p:target});msg.push(s.t+" → "+target+" %")}}}
  if(!ops.length)return;
@@ -643,7 +651,7 @@ async function loadLive(force){
   part("version",async()=>{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}else v=(await getText("tools/tracker/version.txt")).trim();
    const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return(p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null})
  ]);
- live.err=err;live.at=Date.now();liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}renderSafe();
+ live.err=err;live.at=Date.now();liveFetched=live.at;liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}renderSafe();
 }
 function parseDecisions(md){
  const rows=md.split("\n").filter(l=>/^\|\s*[DV]-\d+/.test(l)).map(l=>l.split("|").slice(1,-1).map(c=>c.trim()));
