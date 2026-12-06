@@ -408,9 +408,9 @@ const savePending=()=>lsSet(LS.pending,JSON.stringify({src:srcKey(),ops:pending}
 function restorePending(){const p=lsJSON(LS.pending);if(p&&p.src===srcKey()&&Array.isArray(p.ops)&&p.ops.length)pending=p.ops}
 
 // ================= Progress math =================
-function aggSubs(subs){let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
+function aggSubs(subs){subs=subs.filter(s=>!s.drop);let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
  return{W,pct:W?P/W:0,done:W?dW/W*100:0,wip:W?wW/W*100:0,n:subs.length}}
-function aggIg(subs){let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
+function aggIg(subs){subs=subs.filter(s=>!s.drop);let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
  return{W,pct:W?V/W*100:0,n,cnt:IG_ORDER.reduce((x,k)=>x+n[k],0)}}
 const allSubs=d=>d.areas.flatMap(a=>a.tasks.flatMap(t=>t.subs));
 function* eachSub(d){for(const a of d.areas)for(const t of a.tasks)for(const s of t.subs)yield{a,t,s}}
@@ -470,6 +470,8 @@ function subPatch(s,f){
  const o=Object.assign({},f,{upd:stamp()});
  if("p" in f&&+f.p>=100&&s.p<100){o.doneAt=new Date().toISOString();o.st=""}
  if("p" in f&&+f.p<100&&s.p>=100)o.doneAt="";
+ // Opening a dropped task by hand brings it back into the progress figures.
+ if("p" in f&&+f.p<100&&s.drop)o.drop=false;
  if("p" in f)o.ghDone="";
  if("st" in f)o.stAt=new Date().toISOString();
  if("ig" in f||"ign" in f){o.igAt=todayISO();o.igBy=personName(cfg.user)}
@@ -655,9 +657,11 @@ function prRefs(p){const r=new Set();const m=/^[a-z]+\/(\d+)[-_]/i.exec((p.head&
  const txt=(p.title||"")+"\n"+(p.body||"");for(const x of txt.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+#(\d+)/gi))r.add(x[1]);return[...r]}
 const ghIssState=i=>i.state==="closed"?(i.reason==="not_planned"?"x":"c"):"o";
 // Where tracker and GitHub disagree and nobody confirmed it yet (shown as a review list).
+// 2.6.4: closed issues are settled automatically (see ghSync). What is left here is a real contradiction:
+// someone reopened the task by hand although the issue on GitHub is closed.
 function ghMismatch(s){const i=s.iss&&live.issues&&live.issues[s.iss];if(!i||i.pr)return"";const st=ghIssState(i);if(s.ghAck===st)return"";
- if(st!=="o"&&s.p<100)return st==="x"?"Issue ohne Umsetzung geschlossen":"Issue geschlossen, Aufgabe nicht fertig";
- if(st==="o"&&s.p>=100)return"Aufgabe fertig, Issue noch offen";return""}
+ if(st==="c"&&s.p<100)return"Issue auf GitHub erledigt, Aufgabe hier wieder geöffnet";
+ if(st==="x"&&s.p<100)return"Issue auf GitHub verworfen, Aufgabe hier wieder geöffnet";return""}
 // Old open issues that are not in the tracker yet: imported once (2.3 only imports new numbers).
 function ghBackfill(){
  const linked=new Set();for(const x of eachSub(data))if(x.s.iss)linked.add(String(x.s.iss));
@@ -692,11 +696,24 @@ function ghSync(){
  // 1) Issue closed or reopened since the last sync. The first sighting is only recorded.
  // ghSeen[n] = {s: state, u: issue updated_at}; a transition counts only if this data is newer than the stored one.
  const seen=data.meta.ghSeen||{},seenUpd={};
+ // Closed on GitHub = settled here, no click needed: "completed" -> task done, "not planned" -> task dropped
+ // (counts as finished, left out of all progress figures). Every linked task, also for collective issues.
+ // A task someone confirmed to differ (ghAck) stays as it is.
+ const settle=(n,subs,cur)=>{for(const s of subs){if(s.ghAck===cur)continue;
+  // Keep the value from before the first automatic close, also when an issue goes straight from completed to not planned or back.
+  const prevP=s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""?s.ghDone:s.p,at=(iss[n]&&iss[n].closed)||now;
+  if(cur==="c"&&(s.p<100||s.drop)){set(s,{p:100,drop:false,doneAt:at,st:"",ghDone:prevP,ghPr:"",ghSt:""});msg.push("#"+n+" erledigt → "+s.t+" fertig")}
+  else if(cur==="x"&&!s.drop){set(s,{drop:true,p:100,doneAt:at,st:"",ghDone:prevP,ghPr:"",ghSt:""});msg.push("#"+n+" verworfen → "+s.t)}}};
  for(const [n,subs] of Object.entries(byIss)){const i=iss[n];if(!i||i.pr)continue;const cur=ghIssState(i),sv=seen[n];
   const prev=sv&&typeof sv==="object"?sv.s:sv,pu=sv&&typeof sv==="object"?sv.u||"":"";
-  if(prev===cur||(pu&&(i.upd||"")<pu))continue;seenUpd[n]={s:cur,u:i.upd||""};if(prev===undefined)continue;
-  if(cur==="c"&&subs.length===1&&subs[0].p<100){const s=subs[0];set(s,{p:100,doneAt:now,st:"",ghDone:s.p,ghPr:"",ghSt:""});msg.push("#"+n+" geschlossen → "+s.t+" fertig")}
-  if(cur==="o"&&prev!=="o")for(const s of subs)if(s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){set(s,{p:+s.ghDone||0,doneAt:"",ghDone:""});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
+  // 2.6.4: one-time pass settles issues that were closed before the tracker saw them (meta.ghClose2).
+  // An open issue never leaves a task dropped (also when an old tab handled the reopening).
+  if(cur==="o")for(const s of subs)if(s.drop){const back=s.p>=100&&s.ghDone!==undefined&&s.ghDone!=="";set(s,back?{drop:false,p:+s.ghDone||0,doneAt:"",ghDone:""}:{drop:false});msg.push("#"+n+" wieder offen → "+s.t)}
+  if(!data.meta.ghClose2&&cur!=="o"&&prev===cur){settle(n,subs,cur);continue}
+  if(prev===cur||(pu&&(i.upd||"")<pu))continue;seenUpd[n]={s:cur,u:i.upd||""};if(prev===undefined&&data.meta.ghClose2)continue;
+  if(cur!=="o")settle(n,subs,cur);
+  if(cur==="o"&&prev&&prev!=="o")for(const s of subs)if(s.drop||s.p>=100&&s.ghDone!==undefined&&s.ghDone!==""){set(s,{p:s.ghDone!==undefined&&s.ghDone!==""?+s.ghDone||0:s.p,doneAt:"",ghDone:"",drop:false});msg.push("#"+n+" wieder offen → "+s.t+" "+(+s.ghDone||0)+" %")}}
+ if(!data.meta.ghClose2)put({k:"meta",f:{ghClose2:todayISO()}});
  if(Object.keys(seenUpd).length)put({k:"meta",f:{ghSeen:seenUpd}});
  const prBy={};for(const p of live.prs||[])for(const r of [String(p.n),...(p.refs||[])]){const o=prBy[r];if(!o||(o.draft&&!p.draft))prBy[r]=p}
  const mergedBy={};for(const p of live.merged||[])for(const r of [String(p.n),...(p.refs||[])])if(!mergedBy[r])mergedBy[r]=p;
@@ -854,9 +871,9 @@ function subActs(s,opts){
 // Compact line for overview, mine, board.
 function subCard(ctx,opts){const{a,t,s}=ctx;opts=opts||{};
  if(opts.card)return `<div class="card" data-sub="${s.id}"><div class="li" style="grid-template-columns:auto minmax(0,1fr) auto">${whoBadge(s.o)}<span class="tt ttl" style="font-weight:700" data-goto-sub="${s.id}" title="in der Aufgabenliste zeigen">${esc(s.t)}</span><span class="pv">${s.p}%</span></div>
-  <div class="row" style="margin-top:4px">${prioChip(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}${isActive(s)&&s.stAt?`<span class="note">seit ${fmtD(s.stAt)}</span>`:""}</div>
+  <div class="row" style="margin-top:4px">${prioChip(s)}${s.drop?'<span class="chip" title="Issue auf GitHub als nicht geplant geschlossen, zählt nicht im Fortschritt">verworfen</span>':""}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}${isActive(s)&&s.stAt?`<span class="note">seit ${fmtD(s.stAt)}</span>`:""}</div>
   <div class="ctx">${esc(t.t)}${s.st==="blocked"&&s.bln?` · <b class="bad-c">blockiert:</b> ${esc(s.bln)}`:""}</div>${subActs(s,{compact:true})}</div>`;
- return `<div class="${opts.card?"card":""}" data-sub="${s.id}"><div class="row">${opts.noWho?"":whoBadge(s.o)}<span class="tt ttl" data-goto-sub="${s.id}" title="in der Aufgabenliste zeigen">${esc(s.t)}</span>${stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}<span class="pv">${s.p}%</span></div>
+ return `<div class="${opts.card?"card":""}" data-sub="${s.id}"><div class="row">${opts.noWho?"":whoBadge(s.o)}<span class="tt ttl" data-goto-sub="${s.id}" title="in der Aufgabenliste zeigen">${esc(s.t)}</span>${s.drop?'<span class="chip" title="Issue auf GitHub als nicht geplant geschlossen, zählt nicht im Fortschritt">verworfen</span>':stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}<span class="pv">${s.p}%</span></div>
  <div class="note">${esc(a.t)} / ${esc(t.t)}${s.st==="blocked"&&s.bln?` · <b class="bad-c">blockiert:</b> ${esc(s.bln)}`:""}</div>${opts.acts===false?"":subActs(s)}</div>`}
 const ctxOf=id=>{const f=findNode(data,id);return f&&f.kind==="sub"?{a:f.area,t:f.task,s:f.node}:null};
 
@@ -926,7 +943,7 @@ function attention(){
  const rv=subs.filter(x=>stateOf(x.s)==="review");if(rv.length)add("✓","var(--enzian)",`${rv.length} warten auf Prüfung`,"Jemand anderes schaut drüber und meldet fertig.",rv.slice(0,4));
  const stale=subs.filter(x=>isActive(x.s)&&x.s.stAt&&daysTo(x.s.stAt)<=-5);if(stale.length)add("…","#b07d14",`${stale.length} seit über 5 Tagen „in Arbeit“`,"Noch aktiv? Sonst pausieren oder Hilfe holen.",stale.slice(0,4));
  const art=latestBuild();const ig=data.meta.igCheck||{};if(art&&ig.sha&&art.sha&&art.sha!==ig.sha)add("▶","var(--wolle)","Neuer Build seit der letzten Ingame-Prüfung",`Build ${esc(art.sha)} vom ${timeDE(art.at)} (Prüfung: ${esc(ig.sha)}). Spielen und im Reiter <a href="#game">Spielstand</a> aktualisieren.`);
- const mis=subs.filter(x=>ghMismatch(x.s));if(mis.length)add("#","#6f7d7a",`${mis.length} Aufgaben passen nicht zu GitHub`,`Issue zu, Aufgabe nicht fertig, oder umgekehrt. <a href="#github">Prüfliste im Reiter GitHub</a>`,mis.slice(0,4));
+ const mis=subs.filter(x=>ghMismatch(x.s));if(mis.length)add("#","#6f7d7a",`${mis.length} Widersprüche zu GitHub`,`Issue auf GitHub geschlossen, Aufgabe hier wieder geöffnet. <a href="#github">Liste im Reiter GitHub</a>`,mis.slice(0,4));
  const free=subs.filter(x=>x.s.prio==="M"&&!x.s.o&&x.s.p<100&&x.s.due&&daysTo(x.s.due)<=7);if(free.length)add("?","#6f7d7a",`${free.length} fällige Must-Aufgaben ohne Person`,"Jemand muss sie übernehmen.",free.slice(0,4));
  if(newVersion)add("↻","var(--enzian)",`Neue Tracker-Version ${esc(newVersion)}`,PUBLIC_BUILD?"Seite neu laden (Strg+F5, am Handy neu öffnen). Eure Daten bleiben.":"Datei tools/tracker/index.html neu laden. Eure Daten bleiben.");
  return out}
@@ -963,7 +980,7 @@ function tabStart(){
   <div class="kpi" data-go="game"><div class="l">Im Spiel testbar</div><div class="v" style="color:var(--wolle-t)">${igM.pct.toFixed(0)} %</div><div class="s">${igM.n.ok} testbar, ${igM.n.teil} teilweise, ${igM.cnt-igM.n.ok-igM.n.teil} noch nicht (Must)</div></div>
   <div class="kpi" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'><div class="l">Release-Blocker offen</div><div class="v ${blkOpen?"bad-c":"ok-c"}">${blkOpen}</div><div class="s">von ${subs.filter(s=>s.blk).length} markierten</div></div>
   <div class="kpi" data-go="tasks" data-f='{"stat":"late"}'><div class="l">Überfällig</div><div class="v ${late?"bad-c":""}">${late}</div><div class="s">Teilaufgaben mit Termin</div></div>
-  <div class="kpi" data-go="team"><div class="l">Gerade in Arbeit</div><div class="v">${act}</div><div class="s">${all.n} Teilaufgaben, ${subs.filter(s=>s.p>=100).length} fertig</div></div>
+  <div class="kpi" data-go="team"><div class="l">Gerade in Arbeit</div><div class="v">${act}</div><div class="s">${all.n} Teilaufgaben, ${subs.filter(s=>s.p>=100&&!s.drop).length} fertig</div></div>
   <div class="kpi" data-go="github"><div class="l">Wartet auf Joshua</div><div class="v ${nj?"warn-c":""}">${live.at?nj:"–"}</div><div class="s">${live.at?"Issues mit needs:joshua":"GitHub noch nicht geladen"}</div></div>
  </section>
  <section class="grid g21">
@@ -1041,7 +1058,7 @@ function filterBar(){const f=F();const ppl=people();
   <span class="note" id="fCount"></span></div>`}
 function subRow(a,t,s){
  const editing=ui.editSub===s.id;
- return `<div class="sub" data-sub="${s.id}"><div><div class="title">${s.p>=100?'<span class="ok-c">✓</span>':""}<span class="tt" style="font-weight:${s.p>=100?400:700}">${esc(s.t)}</span>${stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}</div>
+ return `<div class="sub" data-sub="${s.id}"><div><div class="title">${s.p>=100?'<span class="ok-c">✓</span>':""}<span class="tt" style="font-weight:${s.p>=100?400:700}">${esc(s.t)}</span>${s.drop?'<span class="chip" title="Issue auf GitHub als nicht geplant geschlossen, zählt nicht im Fortschritt">verworfen</span>':stBadge(s)}${igBadge(s)}${s.blk?'<span class="chip blk">Blocker</span>':""}${issLink(s)}${dueChip(s)}</div>
   ${s.note?`<div class="note">${esc(s.note)}</div>`:""}${s.st==="blocked"&&s.bln?`<div class="note"><b class="bad-c">Blockiert:</b> ${esc(s.bln)}</div>`:""}${s.ign?`<div class="ign"><b>Im Spiel:</b> ${esc(s.ign)}</div>`:""}
   ${s.upd?`<div class="note">geändert ${esc(fmtD(s.upd.at))} von ${esc(s.upd.by)}</div>`:""}
   <div class="edit-only acts"><span class="seg" title="Fortschritt">${[0,25,50,75,100].map(v=>`<button data-act="setP" data-id="${s.id}" data-v="${v}" class="${s.p===v?"on":""}">${v}</button>`).join("")}</span><span class="seg igseg" title="Im Spiel">${IG_ORDER.map(k=>`<button data-act="setIg" data-id="${s.id}" data-v="${k}" class="${s.ig===k?"on":""}" title="${esc(IG[k].l)}">${esc(IG[k].s)}</button>`).join("")}</span><button class="btn sm x" data-act="delSub" data-id="${s.id}">löschen</button></div>
@@ -1184,7 +1201,7 @@ function tabGithub(){
  const labs=[["needs:joshua","wartet auf Joshua"],["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
  const list=arr=>arr.map(i=>`<div class="small"><a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)} <span class="note">${esc(ago(i.upd))}</span>${subByIss[i.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[i.n].s.id}">im Tracker</button>`:""}</div>`).join("");
  const mis=[...eachSub(data)].filter(x=>ghMismatch(x.s));
- const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Abgleich prüfen (${mis.length})</h2><div class="note">Der Tracker gleicht sich beim Öffnen mit GitHub ab: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein geschlossenes Issue setzt die Aufgabe auf fertig. Hier steht nur, was nicht eindeutig ist, z.B. Sammel-Issues, die geschlossen wurden, bevor alles fertig war.</div>
+ const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Widersprüche zu GitHub (${mis.length})</h2><div class="note">Der Tracker entscheidet selbst: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein erledigtes Issue setzt alle verknüpften Aufgaben auf fertig, ein als „nicht geplant“ geschlossenes Issue auf verworfen (zählt nicht im Fortschritt). Hier steht nur, wo jemand eine Aufgabe trotz geschlossenem Issue wieder geöffnet hat.</div>
   <div class="rows" style="max-height:480px;overflow:auto;margin-top:8px">${mis.map(x=>`<div class="small" data-sub="${x.s.id}"><div class="row"><span class="tt ttl" data-goto-sub="${x.s.id}">${esc(x.s.t)}</span>${issLink(x.s)}<span class="pv">${x.s.p}%</span></div><div class="note">${esc(ghMismatch(x.s))} · ${esc(x.a.t)} / ${esc(x.t.t)}</div>
    <div class="row" style="margin-top:4px">${x.s.p<100?`<button class="btn sm pri" data-act="done" data-id="${x.s.id}">fertig (100 %)</button>`:`<button class="btn sm" data-act="reopen" data-id="${x.s.id}">wieder öffnen</button>`}<button class="btn sm ghost" data-act="ghAck" data-id="${x.s.id}">passt so</button></div></div>`).join("")||`<div class="empty">Alles passt zusammen.</div>`}</div></div>`;
  return pagehead("GitHub live","Was im Repo passiert: CI, Builds, Pull Requests, Issues und Commits. Lädt alle 5 Minuten neu und gleicht dabei die Aufgaben ab.",`<button class="btn" data-act="liveNow">jetzt laden</button>`)+`
@@ -1247,7 +1264,7 @@ function tabRoom(){
     <li><b>Offline:</b> Änderungen bleiben im Browser und werden nachgeholt. Oben steht dann „ungespeichert“.</li>
     <li><b>Automatisch:</b> Daten der anderen alle ${+cfg.poll||60} s, GitHub (PRs, Issues, CI, Builds, STATUS.md, Entscheidungen) alle 5 Minuten.</li>
     <li><b>Neue Issues:</b> Jedes neue offene GitHub-Issue wird beim Laden automatisch als Aufgabe angelegt und in den passenden Bereich einsortiert (nach Stichwörtern im Titel, Labels, gleichen Wörtern wie bestehende Aufgaben und genannten Issue-Nummern wie „Nacharbeiten zu #361“). Nur was nicht eindeutig ist, landet in „Neu aus GitHub – bitte einsortieren“; von dort per Details verschieben. Was du dorthin zurückschiebst, bleibt dort.</li>
-    <li><b>Nicht automatisch:</b> Fortschritt % und „Im Spiel“ tragt ihr selbst ein. Ein geschlossenes Issue erscheint als Hinweis in der Übersicht.</li>
+    <li><b>Nicht automatisch:</b> Fortschritt % und „Im Spiel“ tragt ihr selbst ein. Ein geschlossenes Issue setzt die Aufgaben automatisch auf fertig (oder verworfen bei „nicht geplant“).</li>
     <li><b>Zwei Werte:</b> Fortschritt % ist der Arbeitsstand. „Im Spiel“ ist, was man in der exe testen kann. Für den Release zählt „im Spiel“.</li>
    </ul>
    <div class="acts ro-hide" style="margin-top:10px"><button class="btn sm" data-act="export">JSON exportieren</button><label class="btn sm">JSON importieren<input type="file" id="fImport" accept=".json" class="hide"></label></div>
