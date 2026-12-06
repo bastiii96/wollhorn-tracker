@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.6.2";
+const TRACKER_VERSION="2.6.3";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -1281,13 +1281,14 @@ async function editSub(id){
   {wide:true,label:"Im Spiel – Nachweis oder Grund",value:s.ign||""},
   {wide:true,area:true,rows:3,label:"Notiz",value:s.note||""},
   {wide:true,label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t])),value:c.t.id},
-  {wide:true,label:"Oder neuer Bereich (Name), wird im oben gewählten Gewerk angelegt",value:""}];
+  {label:"Oder neuer Bereich: Name",value:""},
+  {label:"… im Gewerk",options:data.areas.map(a=>[a.id,a.t]),value:c.a.id}];
  const r=await ask(c.a.t+" / "+c.t.t,fields,"Speichern");if(!r)return;
  const nv={t:r[0],p:Math.max(0,Math.min(100,Math.round(+r[1]||0))),st:r[2],bln:r[3],o:r[4],prio:r[5],w:+r[6],blk:r[7]==="1",due:r[8],iss:r[9].replace(/^#/,""),ig:r[10],ign:r[11],note:r[12]};
  const f={};for(const [k,v] of Object.entries(nv))if((s[k]??(k==="blk"?false:k==="w"?1:""))!==v)f[k]=v;
  if(!f.t&&"t" in f)delete f.t;let moveTo=r[13]!==c.t.id?r[13]:null;
  // New section on the fly: created in the area of the chosen target, then the task moves there.
- const newT=(r[14]||"").trim(),pre=[];if(newT){const ta=findNode(data,r[13]);const area=ta&&ta.area||c.a;
+ const newT=(r[14]||"").trim(),pre=[];if(newT){const ta=findNode(data,r[15]);const area=ta&&ta.kind==="area"?ta.node:c.a;
   const ex=area.tasks.find(t=>!t.id.startsWith(INBOX_PREFIX)&&t.t.trim().toLowerCase()===newT.toLowerCase());
   if(ex)moveTo=ex.id!==c.t.id?ex.id:null;else{const item={id:uid(),t:newT,d:"",subs:[]};pre.push({k:"add",parent:area.id,coll:"tasks",item});moveTo=item.id;ui.open[area.id]=true;ui.open[item.id]=true}}
  if(!Object.keys(f).length&&!moveTo)return;
