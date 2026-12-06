@@ -243,7 +243,7 @@ body:not(.editing) .edit-only{display:none!important}
 .weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media(max-width:900px){.weeks{grid-template-columns:1fr 1fr}}@media(max-width:560px){.weeks{grid-template-columns:1fr}}
 .week{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.week.now{border-color:var(--loden-t);box-shadow:inset 0 3px 0 var(--loden-t)}
+.week.cur{border-color:var(--loden-t);box-shadow:inset 0 3px 0 var(--loden-t)}
 .week h3{margin:0 0 2px}
 .ms-line{font-size:13px;margin-top:6px;color:var(--loden-t);font-weight:700}
 .msi{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2)}
@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.5.2";
+const TRACKER_VERSION="2.5.3";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -1034,7 +1034,7 @@ function tabPlan(){
  const subs=[...eachSub(data)];
  const weekHtml=weeks.map((w,i)=>{const items=subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due>=w.s&&x.s.due<=w.e).sort((a,b)=>a.s.due.localeCompare(b.s.due));
   const mm=ms.filter(m=>m.d>=w.s&&m.d<=w.e);const lateItems=i===0?subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due<w.s):[];
-  return `<div class="week ${i===0?"now":""}"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
+  return `<div class="week ${i===0?"cur":""}"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
   ${mm.map(m=>`<div class="ms-line">◆ ${esc(m.t)} <span class="note" style="font-weight:400">${wd(m.d)} ${fmtD(m.d)}</span></div>`).join("")}
   ${lateItems.length?`<div class="small bad-c" style="margin-top:6px">${lateItems.length} überfällig aus früheren Wochen</div>`:""}
   <div class="rows">${items.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}">${whoBadge(x.s.o)}<span class="tt">${esc(x.s.t)}</span><span class="note">${wd(x.s.due)}</span></div>`).join("")||(mm.length?"":`<div class="empty">nichts fällig</div>`)}</div></div>`}).join("");
