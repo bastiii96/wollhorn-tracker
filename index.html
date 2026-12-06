@@ -243,7 +243,7 @@ body:not(.editing) .edit-only{display:none!important}
 .weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media(max-width:900px){.weeks{grid-template-columns:1fr 1fr}}@media(max-width:560px){.weeks{grid-template-columns:1fr}}
 .week{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.week.now{border-color:var(--loden-t);box-shadow:inset 0 3px 0 var(--loden-t)}
+.week.cur{border-color:var(--loden-t);box-shadow:inset 0 3px 0 var(--loden-t)}
 .week h3{margin:0 0 2px}
 .ms-line{font-size:13px;margin-top:6px;color:var(--loden-t);font-weight:700}
 .msi{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2)}
@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.5.2";
+const TRACKER_VERSION="2.6.3";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -437,9 +437,14 @@ function applyOp(d,op){
  else if(op.k==="issimp"){d.meta=d.meta||{};d.meta.issMark=Math.max(+d.meta.issMark||0,+op.mark||0);
   const have=new Set();for(const a of d.areas)for(const t of a.tasks)for(const s of t.subs)if(s.iss)have.add(String(s.iss));
   for(const it of op.items||[]){if(have.has(String(it.iss)))continue;
+   const to=it.task&&findNode(d,it.task);if(to&&to.kind==="task"){to.node.subs.push(JSON.parse(JSON.stringify(it.sub)));have.add(String(it.iss));continue}
    let a=d.areas.find(x=>x.id===it.area)||d.areas.find(x=>x.lane===it.lane)||d.areas[0];if(!a)continue;
+   const sub=JSON.parse(JSON.stringify(it.sub));if(it.task){sub.ghAuto="";sub.note=(sub.note||"").replace(/^Automatisch einsortiert \([^)]*\)\. /,"")}
    let t=a.tasks.find(x=>x.id==="ghin-"+a.id);if(!t){t={id:"ghin-"+a.id,t:"Neu aus GitHub – bitte einsortieren",d:"Automatisch angelegt aus neuen GitHub-Issues. Über Details in den passenden Bereich verschieben.",subs:[]};a.tasks.unshift(t)}
-   t.subs.push(JSON.parse(JSON.stringify(it.sub)));have.add(String(it.iss))}}
+   t.subs.push(sub);have.add(String(it.iss))}}
+ // Auto-sort move: only while the task still sits where the sorting tab saw it and nobody sorted it yet.
+ else if(op.k==="amove"){const f=findNode(d,op.id),t=findNode(d,op.to);if(f&&t&&f.kind==="sub"&&t.kind==="task"&&f.task.id===op.from&&!f.node.ghAuto&&f.task.id!==t.node.id){f.arr.splice(f.i,1);f.node.ghAuto=op.to;t.node.subs.push(f.node)}}
+ else if(op.k==="delEmpty"){const f=findNode(d,op.id);if(f&&f.kind==="task"&&!f.node.subs.length)f.arr.splice(f.i,1)}
  else if(op.k==="meta"){d.meta=d.meta||{};for(const [k,v] of Object.entries(op.f)){if(v&&typeof v==="object"&&!Array.isArray(v))d.meta[k]=Object.assign({},d.meta[k]||{},v);else d.meta[k]=v}}
 }
 function commit(ops,msg){
@@ -547,7 +552,78 @@ function issueArea(labels){const L=labels||[];const lane=L.includes("lane:studio
  const byLane=data.areas.filter(a=>a.lane===lane);
  const pick=lane==="game"?(byLane.find(a=>/programm/i.test(a.t))||byLane[0]):lane==="studio"?(L.includes("audio")?byLane.find(a=>/audio/i.test(a.t)):(L.includes("store")||L.includes("marketing"))?byLane.find(a=>/release|marketing/i.test(a.t)):null)||byLane.find(a=>/grafik/i.test(a.t))||byLane[0]:byLane[0];
  return{lane,area:(pick||data.areas[0]||{}).id}}
+// ---- Auto-sorting of GitHub issues into tracker sections (2.6): plain rules, no AI. ----
+const SORT_STOP=new Set("und oder der die das den dem des ein eine einen einer eines fuer mit von vom zum zur auf aus bei bis nach noch nicht nur als auch alle neue neuer neues wird sind ist ohne ueber unter beim sowie dass wenn the and for with from into teil stand bitte studio modell modelle model models code fehlen sichtbar optional".split(" "));
+// Section rules: [issue text, section title (same lane first), weight]. Section titles come from the data, so renamed sections still match by keyword.
+const SORT_RULES=[
+ [/industrie|fabrik|maschine|faerbe|kessel|foerderband|weiche|logistik|station|backpack_size|waren/,/fabrik/,6],
+ [/werkzeug|schere|scher|schermaschine|b-light/,/werkzeug/,4],
+ [/tasche|tragen|rucksack|kraxe|seil|haken|rutsche|seilbahn|steigeisen/,/tragen|bewegung|werkzeug/,3],
+ [/hauptmenue|menue|menu\b|main menu|lobby/,/menue|oberflaeche/,6],
+ [/\bhud\b|\bui\b|anzeige|icon|zonenkarte/,/anzeige|oberflaeche|menue/,3],
+ [/integrationstest|unit-?test|\btest|\bci\b|rot auf main|regression/,/automatische tests|tests/,4],
+ [/\bbug\b|absturz|crash|haenger|\bfps\b|performance|leistung|\bperf\b/,/fehler|leistung/,2],
+ [/lokalis|uebersetz|strings\.csv|\bloc\b|sprache|en\/de/,/lokalis|texte/,4],
+ [/branch|prozess|tracker|planung|diese woche|rollen|team\b/,/team und planung|planung/,4],
+ [/budget|kosten|anteile|gewerbe|€/,/vertraeg|firma/,3],
+ [/steamworks|steam-direct|app-id|achievement|rich presence|cloud/,/steam/,4],
+ [/lizenz|license|ki-protokoll|ai_content/,/lizenz/,4],
+ [/asset-vertrag/,/einbau und leistung/,8],
+ [/import|\blod\b|polygon|budgets? fuer meshy|textur/,/einbau und leistung/,4],
+ [/stadt|dorf|gebaeude|\bhaus|haeuser|\bladen|laeden|vendor|\bmarkt|landschaft|\bberg|\bwege?\b/,/welt|stadt|landschaft|spielsysteme/,3],
+ [/wollfeld|fell|scheren|wolle\b|maske|pinsel|ganzen schaf/,/scheren und wolle|das schaf/,3],
+ [/\bwolke\b|\bschaf\b|zonen-optik/,/das schaf|welt/,2],
+ [/huetehund|\bhund|schafbot|figur|portraet|gesicht|koerper|clip|animation|npc|dorfbewohner/,/figuren|spielsysteme/,3],
+ [/finale|\benden?\b|abspann|cinematic|sequenz|\bintro/,/cinematic|sequenz/,3],
+ [/pacing|balancing|preis|simulator|wirtschaft/,/balancing/,4],
+ [/\bfunde|logbuch|\bhut\b|huete/,/spielsysteme|figuren/,2],
+ [/speicher|spielstand|save|migration/,/speichern/,3],
+ [/mehrspieler|multiplayer|netz|host|client|desync|lobby/,/mehrspieler/,4],
+ [/musik|sound|ton\b|toene|audio|geraeusch/,/musik|soundeffekte|einbau und mix/,3],
+ [/store|trailer|marketing|capsule|screenshot|wunschliste|wishlist|presse/,/store|marketing/,4],
+ [/build|export|steampipe|depot/,/builds/,3],
+ [/playtest|gate/,/gates|menschen testen/,2]];
+const sortNorm=t=>(t||"").toLowerCase().replace(/[äöüß]/g,c=>({"ä":"ae","ö":"oe","ü":"ue","ß":"ss"})[c]);
+// Hyphenated compounds count as one word ("Asset-Vertrag" is not a contract).
+const sortWords=t=>sortNorm(t).replace(/([a-z])-(?=[a-z])/g,"$1").split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!SORT_STOP.has(w)&&!/^\d/.test(w)).map(w=>w.slice(0,6));
+// Issue numbers mentioned in title or body ("Nacharbeiten zu #361", "Teil von #480").
+function issueRefs(t,b){const f=s=>[...new Set([...(s||"").matchAll(/#(\d{1,5})\b/g)].map(m=>m[1]))].slice(0,30);return{t:f(t),b:f(b)}}
+// Where an issue belongs: {area, task, why} or null (stays in "Neu aus GitHub").
+// Word statistics per lane filter, rebuilt at the start of each import or sync run.
+let sortCache=null;
+function issuePlace(i){
+ const L=(i.labels||[]).map(l=>String(l).toLowerCase()),text=sortNorm(i.title)+" "+L.join(" ");
+ const lanes=new Set(L.filter(l=>/^lane:/.test(l)).map(l=>l.slice(5)));
+ // Art, sound, text and store work sits in studio sections even when the game lane filed it.
+ if(L.some(l=>/^(loc|audio|art|store|marketing)$/.test(l))||/asset|grafik|modell|3d-|textur|meshy/.test(text))lanes.add("studio");
+ const okLane=a=>!lanes.size||lanes.has(a.lane)||a.lane==="orga";
+ const tasks=[];for(const a of data.areas)for(const t of a.tasks)if(!t.id.startsWith(INBOX_PREFIX)&&okLane(a))tasks.push({a,t});
+ if(!tasks.length)return null;
+ const where={};for(const {a,t} of tasks)for(const s of t.subs)if(s.iss&&String(s.iss)!==String(i.n))where[String(s.iss)]={a,t};
+ const refs=i.xr||{t:[],b:[]};
+ // 1) The title names an issue that is already sorted: follow-up work goes next to it.
+ for(const n of refs.t||[])if(where[n])return{area:where[n].a,task:where[n].t,why:"wie #"+n};
+ // 2) Score every section: keyword rules, shared words with the section and its tasks (rare words count more), body mentions.
+ const ck=[...lanes].sort().join(",");let cache=sortCache&&sortCache.d===data&&sortCache.k[ck];
+ if(!cache){const voc=tasks.map(({t})=>{const m=new Map();for(const w of sortWords(t.t))m.set(w,3);for(const s of t.subs)for(const w of sortWords(s.t))if(!m.has(w))m.set(w,1);return m});
+ const df={};for(const m of voc)for(const w of m.keys())df[w]=(df[w]||0)+1;
+  cache={voc,df};if(!sortCache||sortCache.d!==data)sortCache={d:data,k:{}};sortCache.k[ck]=cache}
+ const {voc,df}=cache;
+ const words=[...new Set(sortWords(i.title))];
+ const sc=tasks.map(({a,t},k)=>{let s=0;const why=[];const tt=sortNorm(t.t);
+  for(const [re,sec,wt] of SORT_RULES)if(re.test(text)&&sec.test(tt)){s+=wt;why.push("Stichwort")}
+  // Only the three strongest shared words count, so long titles do not win by length.
+  const ws=words.map(w=>{const v=voc[k].get(w);return v?[v*Math.log(1+tasks.length/df[w]),w]:null}).filter(Boolean).sort((x,y)=>y[0]-x[0]).slice(0,3);
+  for(const [v,w] of ws){s+=v;why.push(w)}
+  for(const n of refs.b||[])if(where[n]&&where[n].t===t){s+=3;why.push("#"+n)}
+  // Same lane as the issue labels is a small tie-breaker.
+  if(lanes.has(a.lane))s+=0.5;
+  return{a,t,s,why}}).sort((x,y)=>y.s-x.s);
+ const [b1,b2]=sc;
+ if(b1.s<4||(b2&&b2.s>b1.s*0.85))return null;
+ return{area:b1.a,task:b1.t,why:[...new Set(b1.why)].slice(0,3).join(", ")}}
 function autoImportIssues(){
+ sortCache=null;
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||(live.err&&live.err.issues))return;
  const all=Object.values(live.issues||{});if(!all.length)return;
  const linked=new Set();let maxLinked=0;for(const x of eachSub(data))if(x.s.iss){linked.add(String(x.s.iss));const n=parseInt(x.s.iss,10);if(n>maxLinked)maxLinked=n}
@@ -556,9 +632,11 @@ function autoImportIssues(){
  if(!fresh.length){if(top>(+data.meta.issMark||0))commitQuiet({k:"issimp",mark:top,items:[]});return}
  const items=fresh.map(i=>{const L=i.labels||[];const pl=issueArea(L);
   const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
-  return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
-   note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+"). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
- commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")")}
+  const at=issuePlace(i);
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
+   note:(at?"Automatisch einsortiert ("+at.why+"). ":"")+"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+"). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
+ const ns=items.filter(x=>x.task).length;
+ commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")"+(ns?", "+ns+" davon einsortiert":""))}
 // ---- GitHub sync (2.4): runs in the browser of whoever has the tracker open, no server, no AI. ----
 // GitHub login -> tracker person. Extra or changed logins: data.meta.ghLogins {"login":"K"}.
 const GH_PEOPLE={"joshuaschuster30-gif":"J","bastiii96":"S","He1zungAuf5":"M"};
@@ -577,8 +655,9 @@ function ghBackfill(){
  const old=Object.values(live.issues).filter(i=>!i.pr&&i.state==="open"&&!linked.has(String(i.n))).sort((a,b)=>a.n-b.n);
  const items=old.map(i=>{const L=i.labels||[];const pl=issueArea(L);
   const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
-  return{iss:String(i.n),lane:pl.lane,area:pl.area,sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),
-   note:"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+", älteres Issue). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
+  const at=issuePlace(i);
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
+   note:(at?"Automatisch einsortiert ("+at.why+"). ":"")+"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+", älteres Issue). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
  return items}
 // Checklist in an issue body ("- [x] done", "- [ ] open") -> [done,total] or null.
 function ghChecklist(body){const b=body||"";const all=b.match(/^\s*[-*] \[[ xX]\]/gm);if(!all)return null;return[(b.match(/^\s*[-*] \[[xX]\]/gm)||[]).length,all.length]}
@@ -589,13 +668,18 @@ function ghSync(){
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!liveFetched||Date.now()-liveFetched>120000)return;
  const err=live.err||{};if(err.issues||err.prs)return;
  const iss=live.issues||{};if(!Object.keys(iss).length)return;
- const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];
+ const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];sortCache=null;
  // Every op is applied at once, so later rules see earlier results; commit replays them (all idempotent).
  const put=op=>{applyOp(data,op);ops.push(op)};
  if(!data.meta.ghBackfill){const items=ghBackfill();put({k:"issimp",mark:+data.meta.issMark||0,items});put({k:"meta",f:{ghBackfill:todayISO()}});
   if(items.length)commit(ops,"GitHub: "+items.length+" ältere offene Issues übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")");else for(const op of ops)commitQuiet(op);ops=[]}
  const byIss={};for(const x of eachSub(data))if(x.s.iss)(byIss[String(x.s.iss)]||(byIss[String(x.s.iss)]=[])).push(x.s);
  const set=(s,f)=>put({k:"set",id:s.id,f:Object.assign(f,{upd:by})});
+ // 0) Sort what still waits in "Neu aus GitHub". A task someone moved back into the inbox (ghAuto set) stays there.
+ const inbox=[];for(const a of data.areas)for(const t of a.tasks)if(t.id.startsWith(INBOX_PREFIX))inbox.push(t);
+ for(const t of inbox){for(const s of t.subs.slice()){const i=s.iss&&iss[String(s.iss)];if(!i||i.pr||s.ghAuto)continue;const at=issuePlace(i);if(!at)continue;
+   put({k:"amove",id:s.id,to:at.task.id,from:t.id});msg.push("#"+s.iss+" → "+at.task.t)}
+  if(!t.subs.length)put({k:"delEmpty",id:t.id})}
  // 1) Issue closed or reopened since the last sync. The first sighting is only recorded.
  // ghSeen[n] = {s: state, u: issue updated_at}; a transition counts only if this data is newer than the stored one.
  const seen=data.meta.ghSeen||{},seenUpd={};
@@ -641,7 +725,7 @@ async function loadLive(force){
  const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
  await Promise.all([
   part("issues",async()=>{const map={};for(let pg=1;pg<=10;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&page="+pg);
-    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||"",assg:(it.assignees||[]).map(a=>a.login),ck:ghChecklist(it.body)};if(j.length<100)break}
+    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||"",assg:(it.assignees||[]).map(a=>a.login),ck:ghChecklist(it.body),xr:issueRefs(it.title,it.body)};if(j.length<100)break}
    live.issues=map}),
   part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name),refs:prRefs(p)}))}),
   part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref,refs:prRefs(p)}))}),
@@ -1034,7 +1118,7 @@ function tabPlan(){
  const subs=[...eachSub(data)];
  const weekHtml=weeks.map((w,i)=>{const items=subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due>=w.s&&x.s.due<=w.e).sort((a,b)=>a.s.due.localeCompare(b.s.due));
   const mm=ms.filter(m=>m.d>=w.s&&m.d<=w.e);const lateItems=i===0?subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due<w.s):[];
-  return `<div class="week ${i===0?"now":""}"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
+  return `<div class="week ${i===0?"cur":""}"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
   ${mm.map(m=>`<div class="ms-line">◆ ${esc(m.t)} <span class="note" style="font-weight:400">${wd(m.d)} ${fmtD(m.d)}</span></div>`).join("")}
   ${lateItems.length?`<div class="small bad-c" style="margin-top:6px">${lateItems.length} überfällig aus früheren Wochen</div>`:""}
   <div class="rows">${items.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}">${whoBadge(x.s.o)}<span class="tt">${esc(x.s.t)}</span><span class="note">${wd(x.s.due)}</span></div>`).join("")||(mm.length?"":`<div class="empty">nichts fällig</div>`)}</div></div>`}).join("");
@@ -1151,7 +1235,7 @@ function tabRoom(){
     <li><b>Speichern:</b> Jede Änderung wird nach etwa einer Sekunde als Commit auf <code>${esc(cfg.branch)}</code> gespeichert. Gleichzeitige Änderungen anderer bleiben erhalten; nur bei demselben Feld derselben Aufgabe gewinnt der Letzte.</li>
     <li><b>Offline:</b> Änderungen bleiben im Browser und werden nachgeholt. Oben steht dann „ungespeichert“.</li>
     <li><b>Automatisch:</b> Daten der anderen alle ${+cfg.poll||60} s, GitHub (PRs, Issues, CI, Builds, STATUS.md, Entscheidungen) alle 5 Minuten.</li>
-    <li><b>Neue Issues:</b> Jedes neue offene GitHub-Issue wird beim Laden automatisch als Aufgabe angelegt (Bereich „Neu aus GitHub – bitte einsortieren“ im passenden Gewerk). Von dort per Details verschieben.</li>
+    <li><b>Neue Issues:</b> Jedes neue offene GitHub-Issue wird beim Laden automatisch als Aufgabe angelegt und in den passenden Bereich einsortiert (nach Stichwörtern im Titel, Labels, gleichen Wörtern wie bestehende Aufgaben und genannten Issue-Nummern wie „Nacharbeiten zu #361“). Nur was nicht eindeutig ist, landet in „Neu aus GitHub – bitte einsortieren“; von dort per Details verschieben. Was du dorthin zurückschiebst, bleibt dort.</li>
     <li><b>Nicht automatisch:</b> Fortschritt % und „Im Spiel“ tragt ihr selbst ein. Ein geschlossenes Issue erscheint als Hinweis in der Übersicht.</li>
     <li><b>Zwei Werte:</b> Fortschritt % ist der Arbeitsstand. „Im Spiel“ ist, was man in der exe testen kann. Für den Release zählt „im Spiel“.</li>
    </ul>
@@ -1196,15 +1280,22 @@ async function editSub(id){
   {label:"Im Spiel",options:[["","nicht bewertet"],...IG_ORDER.map(k=>[k,IG[k].l])],value:s.ig||""},
   {wide:true,label:"Im Spiel – Nachweis oder Grund",value:s.ign||""},
   {wide:true,area:true,rows:3,label:"Notiz",value:s.note||""},
-  {wide:true,label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t])),value:c.t.id}];
+  {wide:true,label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t])),value:c.t.id},
+  {label:"Oder neuer Bereich: Name",value:""},
+  {label:"… im Gewerk",options:data.areas.map(a=>[a.id,a.t]),value:c.a.id}];
  const r=await ask(c.a.t+" / "+c.t.t,fields,"Speichern");if(!r)return;
  const nv={t:r[0],p:Math.max(0,Math.min(100,Math.round(+r[1]||0))),st:r[2],bln:r[3],o:r[4],prio:r[5],w:+r[6],blk:r[7]==="1",due:r[8],iss:r[9].replace(/^#/,""),ig:r[10],ign:r[11],note:r[12]};
  const f={};for(const [k,v] of Object.entries(nv))if((s[k]??(k==="blk"?false:k==="w"?1:""))!==v)f[k]=v;
- if(!f.t&&"t" in f)delete f.t;const moveTo=r[13]!==c.t.id?r[13]:null;
+ if(!f.t&&"t" in f)delete f.t;let moveTo=r[13]!==c.t.id?r[13]:null;
+ // New section on the fly: created in the area of the chosen target, then the task moves there.
+ const newT=(r[14]||"").trim(),pre=[];if(newT){const ta=findNode(data,r[15]);const area=ta&&ta.kind==="area"?ta.node:c.a;
+  const ex=area.tasks.find(t=>!t.id.startsWith(INBOX_PREFIX)&&t.t.trim().toLowerCase()===newT.toLowerCase());
+  if(ex)moveTo=ex.id!==c.t.id?ex.id:null;else{const item={id:uid(),t:newT,d:"",subs:[]};pre.push({k:"add",parent:area.id,coll:"tasks",item});moveTo=item.id;ui.open[area.id]=true;ui.open[item.id]=true}}
  if(!Object.keys(f).length&&!moveTo)return;
+ if(pre.length&&!Object.keys(f).length){commit([...pre,{k:"move",id,to:moveTo}],`${s.t}: verschoben in neuen Bereich ${newT}`);return}
  if(!Object.keys(f).length){const tn=findNode(data,moveTo);commit({k:"move",id,to:moveTo},`${s.t}: verschoben nach ${tn.area.t} / ${tn.node.t}`);return}
  const what=Object.keys(f).map(k=>({t:"Titel",p:"Fortschritt "+s.p+" → "+f.p+" %",st:"Stand",bln:"Blockade",o:"Person → "+personName(f.o),prio:"Priorität",w:"Aufwand",blk:"Blocker",due:"Termin",iss:"Issue",ig:"im Spiel → "+(IG[f.ig]?IG[f.ig].l:"nicht bewertet"),ign:"Nachweis",note:"Notiz"}[k])).join(", ");
- const ops=[{k:"set",id,f:subPatch(s,f)}];if(moveTo)ops.push({k:"move",id,to:moveTo});
+ const ops=[...pre,{k:"set",id,f:subPatch(s,f)}];if(moveTo)ops.push({k:"move",id,to:moveTo});
  commit(ops,`${s.t}: ${what}${moveTo?", verschoben":""}`)}
 async function editPerson(k){
  const p=person(k);const own=[...eachSub(data)].filter(x=>(x.s.o||"")===k).length;
