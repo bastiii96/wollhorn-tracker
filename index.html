@@ -375,7 +375,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.6.1";
+const TRACKER_VERSION="2.6.2";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links"];
@@ -439,8 +439,11 @@ function applyOp(d,op){
   for(const it of op.items||[]){if(have.has(String(it.iss)))continue;
    const to=it.task&&findNode(d,it.task);if(to&&to.kind==="task"){to.node.subs.push(JSON.parse(JSON.stringify(it.sub)));have.add(String(it.iss));continue}
    let a=d.areas.find(x=>x.id===it.area)||d.areas.find(x=>x.lane===it.lane)||d.areas[0];if(!a)continue;
+   const sub=JSON.parse(JSON.stringify(it.sub));if(it.task){sub.ghAuto="";sub.note=(sub.note||"").replace(/^Automatisch einsortiert \([^)]*\)\. /,"")}
    let t=a.tasks.find(x=>x.id==="ghin-"+a.id);if(!t){t={id:"ghin-"+a.id,t:"Neu aus GitHub – bitte einsortieren",d:"Automatisch angelegt aus neuen GitHub-Issues. Über Details in den passenden Bereich verschieben.",subs:[]};a.tasks.unshift(t)}
-   t.subs.push(JSON.parse(JSON.stringify(it.sub)));have.add(String(it.iss))}}
+   t.subs.push(sub);have.add(String(it.iss))}}
+ // Auto-sort move: only while the task still sits where the sorting tab saw it and nobody sorted it yet.
+ else if(op.k==="amove"){const f=findNode(d,op.id),t=findNode(d,op.to);if(f&&t&&f.kind==="sub"&&t.kind==="task"&&f.task.id===op.from&&!f.node.ghAuto&&f.task.id!==t.node.id){f.arr.splice(f.i,1);f.node.ghAuto=op.to;t.node.subs.push(f.node)}}
  else if(op.k==="delEmpty"){const f=findNode(d,op.id);if(f&&f.kind==="task"&&!f.node.subs.length)f.arr.splice(f.i,1)}
  else if(op.k==="meta"){d.meta=d.meta||{};for(const [k,v] of Object.entries(op.f)){if(v&&typeof v==="object"&&!Array.isArray(v))d.meta[k]=Object.assign({},d.meta[k]||{},v);else d.meta[k]=v}}
 }
@@ -586,8 +589,10 @@ const sortWords=t=>sortNorm(t).replace(/([a-z])-(?=[a-z])/g,"$1").split(/[^a-z0-
 // Issue numbers mentioned in title or body ("Nacharbeiten zu #361", "Teil von #480").
 function issueRefs(t,b){const f=s=>[...new Set([...(s||"").matchAll(/#(\d{1,5})\b/g)].map(m=>m[1]))].slice(0,30);return{t:f(t),b:f(b)}}
 // Where an issue belongs: {area, task, why} or null (stays in "Neu aus GitHub").
+// Word statistics per lane filter, rebuilt at the start of each import or sync run.
+let sortCache=null;
 function issuePlace(i){
- const L=i.labels||[],text=sortNorm(i.title)+" "+L.join(" ");
+ const L=(i.labels||[]).map(l=>String(l).toLowerCase()),text=sortNorm(i.title)+" "+L.join(" ");
  const lanes=new Set(L.filter(l=>/^lane:/.test(l)).map(l=>l.slice(5)));
  // Art, sound, text and store work sits in studio sections even when the game lane filed it.
  if(L.some(l=>/^(loc|audio|art|store|marketing)$/.test(l))||/asset|grafik|modell|3d-|textur|meshy/.test(text))lanes.add("studio");
@@ -599,8 +604,11 @@ function issuePlace(i){
  // 1) The title names an issue that is already sorted: follow-up work goes next to it.
  for(const n of refs.t||[])if(where[n])return{area:where[n].a,task:where[n].t,why:"wie #"+n};
  // 2) Score every section: keyword rules, shared words with the section and its tasks (rare words count more), body mentions.
- const voc=tasks.map(({t})=>{const m=new Map();for(const w of sortWords(t.t))m.set(w,3);for(const s of t.subs)for(const w of sortWords(s.t))if(!m.has(w))m.set(w,1);return m});
+ const ck=[...lanes].sort().join(",");let cache=sortCache&&sortCache.d===data&&sortCache.k[ck];
+ if(!cache){const voc=tasks.map(({t})=>{const m=new Map();for(const w of sortWords(t.t))m.set(w,3);for(const s of t.subs)for(const w of sortWords(s.t))if(!m.has(w))m.set(w,1);return m});
  const df={};for(const m of voc)for(const w of m.keys())df[w]=(df[w]||0)+1;
+  cache={voc,df};if(!sortCache||sortCache.d!==data)sortCache={d:data,k:{}};sortCache.k[ck]=cache}
+ const {voc,df}=cache;
  const words=[...new Set(sortWords(i.title))];
  const sc=tasks.map(({a,t},k)=>{let s=0;const why=[];const tt=sortNorm(t.t);
   for(const [re,sec,wt] of SORT_RULES)if(re.test(text)&&sec.test(tt)){s+=wt;why.push("Stichwort")}
@@ -615,6 +623,7 @@ function issuePlace(i){
  if(b1.s<4||(b2&&b2.s>b1.s*0.85))return null;
  return{area:b1.a,task:b1.t,why:[...new Set(b1.why)].slice(0,3).join(", ")}}
 function autoImportIssues(){
+ sortCache=null;
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||(live.err&&live.err.issues))return;
  const all=Object.values(live.issues||{});if(!all.length)return;
  const linked=new Set();let maxLinked=0;for(const x of eachSub(data))if(x.s.iss){linked.add(String(x.s.iss));const n=parseInt(x.s.iss,10);if(n>maxLinked)maxLinked=n}
@@ -659,7 +668,7 @@ function ghSync(){
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!liveFetched||Date.now()-liveFetched>120000)return;
  const err=live.err||{};if(err.issues||err.prs)return;
  const iss=live.issues||{};if(!Object.keys(iss).length)return;
- const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];
+ const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];sortCache=null;
  // Every op is applied at once, so later rules see earlier results; commit replays them (all idempotent).
  const put=op=>{applyOp(data,op);ops.push(op)};
  if(!data.meta.ghBackfill){const items=ghBackfill();put({k:"issimp",mark:+data.meta.issMark||0,items});put({k:"meta",f:{ghBackfill:todayISO()}});
@@ -669,7 +678,7 @@ function ghSync(){
  // 0) Sort what still waits in "Neu aus GitHub". A task someone moved back into the inbox (ghAuto set) stays there.
  const inbox=[];for(const a of data.areas)for(const t of a.tasks)if(t.id.startsWith(INBOX_PREFIX))inbox.push(t);
  for(const t of inbox){for(const s of t.subs.slice()){const i=s.iss&&iss[String(s.iss)];if(!i||i.pr||s.ghAuto)continue;const at=issuePlace(i);if(!at)continue;
-   put({k:"move",id:s.id,to:at.task.id});set(s,{ghAuto:at.task.id});msg.push("#"+s.iss+" → "+at.task.t)}
+   put({k:"amove",id:s.id,to:at.task.id,from:t.id});msg.push("#"+s.iss+" → "+at.task.t)}
   if(!t.subs.length)put({k:"delEmpty",id:t.id})}
  // 1) Issue closed or reopened since the last sync. The first sighting is only recorded.
  // ghSeen[n] = {s: state, u: issue updated_at}; a transition counts only if this data is newer than the stored one.
