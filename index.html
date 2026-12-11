@@ -86,6 +86,11 @@ main{max-width:1320px;margin:0 auto;padding:18px 18px 8px}
 .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g21{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.bcard{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;background:var(--soft)}
+.bcard details summary{cursor:pointer;color:var(--mute)}
+.prrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(140px,240px);gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.prrow select{max-width:100%}
+.owner{font-size:12px;color:var(--mute);margin-left:6px}
 @media(max-width:1000px){.g2,.g3,.g21{grid-template-columns:1fr}}
 .mt{margin-top:16px}
 
@@ -378,7 +383,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.7.0";
+const TRACKER_VERSION="2.8.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas"];
@@ -458,6 +463,8 @@ function applyOp(d,op){
    t.subs.push(sub);have.add(String(it.iss))}}
  // Auto-sort move: only while the task still sits where the sorting tab saw it and nobody sorted it yet.
  else if(op.k==="amove"){const f=findNode(d,op.id),t=findNode(d,op.to);if(f&&t&&f.kind==="sub"&&t.kind==="task"&&f.task.id===op.from&&!f.node.ghAuto&&f.task.id!==t.node.id){f.arr.splice(f.i,1);f.node.ghAuto=op.to;t.node.subs.push(f.node)}}
+ // 2.8: a whole topic (task) moves to another area, e.g. when areas are rebuilt.
+ else if(op.k==="tmove"){const f=findNode(d,op.id),t=d.areas.find(a=>a.id===op.to);if(f&&t&&f.kind==="task"&&f.area.id!==t.id){f.arr.splice(f.i,1);t.tasks.push(f.node)}}
  else if(op.k==="delEmpty"){const f=findNode(d,op.id);if(f&&f.kind==="task"&&!f.node.subs.length)f.arr.splice(f.i,1)}
  else if(op.k==="meta"){d.meta=d.meta||{};for(const [k,v] of Object.entries(op.f)){if(v&&typeof v==="object"&&!Array.isArray(v))d.meta[k]=Object.assign({},d.meta[k]||{},v);else d.meta[k]=v}}
 }
@@ -528,6 +535,7 @@ async function loadRemote(){
   showBanner("");
   if(pending.length){setPill(pendingCount()+" ungespeichert","warn");sync()}else okPill();
   if(live.at){try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}}
+  runMigration();
  }catch(e){remoteOK=false;lastErr=e.message;setPill("Fehler","err");showBanner("GitHub nicht erreichbar: "+esc(e.message)+". Änderungen bleiben im Browser und werden nachgeholt.","err")}
 }
 async function createRemote(){
@@ -585,10 +593,14 @@ function deriveDocs(){const F=docs.files||{},txt=n=>(F["docs/"+n]||{}).text||"";
  const ref=todayISO();roadmap=TL.parseRoadmap(txt("ROADMAP.md"),ref);gates=TL.parseGates(txt("QUALITY_GATES.md"));
  decisions=TL.parseDecisions(txt("DECISIONS.md"));statusMd=txt("STATUS.md")}
 async function getText(path){const j=await getJSON("/contents/"+encPath(path)+"?ref=main&_="+Date.now());return b64d(j.content)}
+// Person of a new task: GitHub assignee, else the owner of its area; older data without own areas keeps the agent rows.
+function newOwner(i,area,lane){const k=(i.assg||[]).map(ghPerson).find(Boolean);if(k)return k;if(area&&area.owner)return area.owner;
+ if(data.areas.some(a=>a.owner))return"";return people().some(p=>p.k==="A")&&lane==="game"?"A":people().some(p=>p.k==="B")&&lane==="studio"?"B":""}
 // New open GitHub issues become tasks automatically. Only numbers above meta.issMark count,
 // so a deleted imported task does not come back. Start value: highest issue already linked.
 const INBOX_PREFIX="ghin-";
-function issueArea(labels){const L=labels||[];const lane=L.includes("lane:studio")&&!L.includes("lane:game")?"studio":L.includes("lane:game")?"game":"orga";
+const ownArea=k=>!!k&&data.areas.find(a=>a.owner===k);
+function issueArea(labels,i){const L=labels||[];const k=i&&(i.assg||[]).map(ghPerson).find(Boolean),oa=k&&ownArea(k);if(oa)return{lane:oa.lane,area:oa.id};const lane=L.includes("lane:studio")&&!L.includes("lane:game")?"studio":L.includes("lane:game")?"game":"orga";
  const byLane=data.areas.filter(a=>a.lane===lane);
  const pick=lane==="game"?(byLane.find(a=>/programm/i.test(a.t))||byLane[0]):lane==="studio"?(L.includes("audio")?byLane.find(a=>/audio/i.test(a.t)):(L.includes("store")||L.includes("marketing"))?byLane.find(a=>/release|marketing/i.test(a.t)):null)||byLane.find(a=>/grafik/i.test(a.t))||byLane[0]:byLane[0];
  return{lane,area:(pick||data.areas[0]||{}).id}}
@@ -631,12 +643,14 @@ function issueRefs(t,b){const f=s=>[...new Set([...(s||"").matchAll(/#(\d{1,5})\
 // Where an issue belongs: {area, task, why} or null (stays in "Neu aus GitHub").
 // Word statistics per lane filter, rebuilt at the start of each import or sync run.
 let sortCache=null;
-function issuePlace(i){
+// 2.8: an issue assigned to someone with an own area is looked for there first.
+function issuePlace(i,onlyArea){
+ if(!onlyArea){const k=(i.assg||[]).map(ghPerson).find(Boolean);const oa=k&&ownArea(k);if(oa){const r=issuePlace(i,oa);if(r)return r}}
  const L=(i.labels||[]).map(l=>String(l).toLowerCase()),text=sortNorm(i.title)+" "+L.join(" ");
  const lanes=new Set(L.filter(l=>/^lane:/.test(l)).map(l=>l.slice(5)));
  // Art, sound, text and store work sits in studio sections even when the game lane filed it.
  if(L.some(l=>/^(loc|audio|art|store|marketing)$/.test(l))||/asset|grafik|modell|3d-|textur|meshy/.test(text))lanes.add("studio");
- const okLane=a=>!lanes.size||lanes.has(a.lane)||a.lane==="orga";
+ const okLane=a=>onlyArea?a===onlyArea:(!lanes.size||lanes.has(a.lane)||a.lane==="orga");
  const tasks=[];for(const a of data.areas)for(const t of a.tasks)if(!t.id.startsWith(INBOX_PREFIX)&&okLane(a))tasks.push({a,t});
  if(!tasks.length)return null;
  const where={};for(const {a,t} of tasks)for(const s of t.subs)if(s.iss&&String(s.iss)!==String(i.n))where[String(s.iss)]={a,t};
@@ -644,7 +658,7 @@ function issuePlace(i){
  // 1) The title names an issue that is already sorted: follow-up work goes next to it.
  for(const n of refs.t||[])if(where[n])return{area:where[n].a,task:where[n].t,why:"wie #"+n};
  // 2) Score every section: keyword rules, shared words with the section and its tasks (rare words count more), body mentions.
- const ck=[...lanes].sort().join(",");let cache=sortCache&&sortCache.d===data&&sortCache.k[ck];
+ const ck=(onlyArea?"@"+onlyArea.id:"")+[...lanes].sort().join(",");let cache=sortCache&&sortCache.d===data&&sortCache.k[ck];
  if(!cache){const voc=tasks.map(({t})=>{const m=new Map();for(const w of sortWords(t.t))m.set(w,3);for(const s of t.subs)for(const w of sortWords(s.t))if(!m.has(w))m.set(w,1);return m});
  const df={};for(const m of voc)for(const w of m.keys())df[w]=(df[w]||0)+1;
   cache={voc,df};if(!sortCache||sortCache.d!==data)sortCache={d:data,k:{}};sortCache.k[ck]=cache}
@@ -670,10 +684,10 @@ function autoImportIssues(){
  const mark=+data.meta.issMark||maxLinked;const top=Math.max(mark,...all.map(i=>i.n));
  const fresh=all.filter(i=>i.n>mark&&!i.pr&&i.state==="open"&&!linked.has(String(i.n))).sort((a,b)=>a.n-b.n);
  if(!fresh.length){if(top>(+data.meta.issMark||0))commitQuiet({k:"issimp",mark:top,items:[]});return}
- const items=fresh.map(i=>{const L=i.labels||[];const pl=issueArea(L);
+ const items=fresh.map(i=>{const L=i.labels||[];const pl=issueArea(L,i);
   const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
   const at=issuePlace(i);
-  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:newOwner(i,at?at.area:data.areas.find(a=>a.id===pl.area),pl.lane),prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
    note:(at?"Automatisch einsortiert ("+at.why+"). ":"")+"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+"). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
  const ns=items.filter(x=>x.task).length;
  commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")"+(ns?", "+ns+" davon einsortiert":""))}
@@ -707,10 +721,10 @@ function ghMismatch(s){const i=s.iss&&live.issues&&live.issues[s.iss];if(!i||i.p
 function ghBackfill(){
  const linked=new Set();for(const x of eachSub(data))if(x.s.iss)linked.add(String(x.s.iss));
  const old=Object.values(live.issues).filter(i=>!i.pr&&i.state==="open"&&!linked.has(String(i.n))).sort((a,b)=>a.n-b.n);
- const items=old.map(i=>{const L=i.labels||[];const pl=issueArea(L);
+ const items=old.map(i=>{const L=i.labels||[];const pl=issueArea(L,i);
   const prio=L.includes("P0")||L.includes("P1")?"M":L.includes("P2")?"S":L.includes("P3")?"C":"M";
   const at=issuePlace(i);
-  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:pl.lane==="game"?"A":pl.lane==="studio"?"B":"",prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
+  return{iss:String(i.n),lane:pl.lane,area:pl.area,task:at?at.task.id:"",sub:{id:"gh"+i.n,t:i.title,p:0,w:1,o:newOwner(i,at?at.area:data.areas.find(a=>a.id===pl.area),pl.lane),prio,iss:String(i.n),due:"",blk:L.includes("P0"),ghAuto:at?at.task.id:"",
    note:(at?"Automatisch einsortiert ("+at.why+"). ":"")+"Automatisch aus GitHub übernommen ("+fmtDY(todayISO())+", älteres Issue). Labels: "+(L.join(", ")||"keine"),upd:{by:"GitHub",at:new Date().toISOString()}}}});
  return items}
 // Checklist in an issue body ("- [x] done", "- [ ] open") -> [done,total] or null.
@@ -801,7 +815,7 @@ async function loadLive(force){
     for(const it of j)map[String(it.number)]=issueRec(it);if(j.length<100)break}
    live.issues=map;live.issSince=t0;if(full)live.issFull=t0}),
   part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name),refs:prRefs(p)}))}),
-  part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref,refs:prRefs(p)}))}),
+  part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=100");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref,refs:prRefs(p)}))}),
   part("runs",async()=>{const j=await getJSON("/actions/runs?branch=main&per_page=8");live.runs=(j.workflow_runs||[]).map(r=>({id:r.id,name:r.name,status:r.status,concl:r.conclusion,at:r.created_at,sha:(r.head_sha||"").slice(0,7),url:r.html_url,ev:r.event}))}),
   // 2.7: build names are discovered (windows/linux, with or without "-test"), then each name is listed on its own,
   // so main builds are found behind many newer artifacts of other branches.
@@ -886,7 +900,7 @@ async function openFile(p,n){
 async function hydrateImgs(){for(const im of document.querySelectorAll("details[open] img[data-fp]:not([src])")){try{const b=await fetchFile(im.dataset.fp);im.src=URL.createObjectURL(new Blob([b],{type:MIME[fext(im.dataset.fp)]||"image/png"}))}catch(e){im.alt="nicht ladbar"}}}
 
 // ================= Shared pieces =================
-const TABS=[["start","Übersicht"],["mine","Meine Arbeit"],["tasks","Aufgaben"],["game","Spielstand"],["plan","Zeitplan"],["team","Team"],["ideas","Ideen"],["github","GitHub live"],["room","Team-Raum"]];
+const TABS=[["start","Cockpit"],["mine","Meine Arbeit"],["tasks","Arbeit"],["board","Brett"],["game","Spielstand"],["plan","Zeitplan"],["team","Team"],["ideas","Ideen"],["github","GitHub"],["room","Team-Raum"]];
 const chev=`<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function whoBadge(k,big){const p=person(k);return `<span class="who ${big?"big":""}" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
 const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?", geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
@@ -940,7 +954,7 @@ function burnChart(){
 
 // Hero: the way to the release as a climb over the sheep's back; waypoints are the milestones.
 function ridge(){
- const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const rel=data.meta.release||"2026-12-28";
+ const ms=wayPoints().sort((a,b)=>a.d.localeCompare(b.d));const rel=data.meta.release||ms.map(m=>m.d).pop()||todayISO();
  const start=(data.history&&data.history[0]&&data.history[0].d)||data.meta.created||todayISO();
  const end=ms.length?[rel,ms[ms.length-1].d].sort().pop():rel;
  const W=900,H=170,L=14,R=14,base=150;
@@ -958,14 +972,14 @@ function ridge(){
  g+=`<path d="${done} L${tx.toFixed(1)},${yAt(tx).toFixed(1)}" fill="none" stroke="#e0a526" stroke-width="5" stroke-linecap="round"/>`;
  // Labels: the next upcoming milestones, neighbours within 3 days share one label.
  const upcoming=ms.filter(m=>!m.done&&daysTo(m.d)>=0&&!(m.d===rel&&/release/i.test(m.t)));const clusters=[];
- for(const m of upcoming){const c=clusters[clusters.length-1];if(c&&daysTo(m.d)-daysTo(c[0].d)<=3)c.push(m);else clusters.push([m])}
- const labelOf={};for(const c of clusters.slice(0,4)){const d0=c[0].d,d1=c[c.length-1].d;const names=c.map(m=>m.t).join(" + ");
-  labelOf[c[0].id]=(names.length>34?names.slice(0,33)+"…":names)+", "+(d0===d1?fmtD(d0):fmtD(d0).slice(0,3)+"–"+fmtD(d1))}
+ for(const m of upcoming){const c=clusters[clusters.length-1];if(c&&daysTo(m.d)-daysTo(c[0].d)<=6)c.push(m);else clusters.push([m])}
+ const labelOf={};for(const c of clusters.slice(0,3)){const d0=c[0].d,d1=c[c.length-1].d;const names=c.map(m=>m.t).join(" + ");
+  labelOf[c[0].id]=(names.length>28?names.slice(0,27)+"…":names)+", "+(d0===d1?fmtD(d0):fmtD(d0).slice(0,3)+"–"+fmtD(d1))}
  const boxes=[];const dots=ms.map(m=>{const x=xOf(m.d);return[x,yAt(x)]});let marks="";
  const hit=b=>boxes.some(o=>b[0]<o[0]+o[2]&&o[0]<b[0]+b[2]&&b[1]<o[1]+o[3]&&o[1]<b[1]+b[3])||dots.some(([dx,dy])=>dx>b[0]-6&&dx<b[0]+b[2]+6&&dy>b[1]-6&&dy<b[1]+b[3]+6);
  for(const m of ms){const x=xOf(m.d),y=yAt(x),past=m.done||daysTo(m.d)<0,isRel=m.d===rel&&/release/i.test(m.t);
   marks+=`<circle cx="${x}" cy="${y}" r="${isRel?7:5}" fill="${past?"#e0a526":"#2d5a4a"}" stroke="#f3f6f4" stroke-width="2"><title>${esc(m.t)}, ${wd(m.d)} ${fmtD(m.d)}${m.done?" (erledigt)":""}</title></circle>`;
-  if(labelOf[m.id]){const lbl=labelOf[m.id];const w=lbl.length*7.4+8;
+  if(labelOf[m.id]){const lbl=labelOf[m.id];const w=lbl.length*8.2+10;
    const anc=x<w/2+L?"start":x>W-R-w/2?"end":"middle";const bx=anc==="start"?x-4:anc==="end"?x-w+4:x-w/2;
    let placed=null;for(let k=0;k<6;k++){const ly=y-16-k*17;if(ly<14)break;const bb=[bx,ly-12,w,16];if(!hit(bb)){placed={ly,bb,k};break}}
    if(!placed){const ly=Math.max(14,y-16);placed={ly,bb:[bx,ly-12,w,16],k:0}}
@@ -992,6 +1006,7 @@ function attention(){
  const art=latestBuild();const ig=data.meta.igCheck||{};if(art&&ig.sha&&art.sha&&art.sha!==ig.sha)add("▶","var(--wolle)","Neuer Build seit der letzten Ingame-Prüfung",`Build ${esc(art.sha)} vom ${timeDE(art.at)} (Prüfung: ${esc(ig.sha)}). Spielen und im Reiter <a href="#game">Spielstand</a> aktualisieren.`);
  const mis=subs.filter(x=>ghMismatch(x.s));if(mis.length)add("#","#6f7d7a",`${mis.length} Widersprüche zu GitHub`,`Issue auf GitHub geschlossen, Aufgabe hier wieder geöffnet. <a href="#github">Liste im Reiter GitHub</a>`,mis.slice(0,4));
  const free=subs.filter(x=>x.s.prio==="M"&&!x.s.o&&x.s.p<100&&x.s.due&&daysTo(x.s.due)<=7);if(free.length)add("?","#6f7d7a",`${free.length} fällige Must-Aufgaben ohne Person`,"Jemand muss sie übernehmen.",free.slice(0,4));
+ boardAttention(add);
  if(newVersion)add("↻","var(--enzian)",`Neue Tracker-Version ${esc(newVersion)}`,PUBLIC_BUILD?"Seite neu laden (Strg+F5, am Handy neu öffnen). Eure Daten bleiben.":"Datei tools/tracker/index.html neu laden. Eure Daten bleiben.");
  return out}
 // 2.7: "needs:<name>" labels, mapped to people by name or board alias. -> [{p, items}]
@@ -1005,15 +1020,15 @@ const KEYS=()=>`<div class="keys"><span>Stand:</span>${["open","started","doing"
 // ================= Tab: Übersicht =================
 function tabStart(){
  const subs=allSubs(data),must=aggSubs(subs.filter(s=>s.prio==="M")),all=aggSubs(subs),igM=aggIg(subs.filter(s=>s.prio==="M"));
- const rel=data.meta.release||"2026-12-28",dl=daysTo(rel);
- const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const next=ms.find(m=>!m.done&&daysTo(m.d)>=0);
- const stop=ms.find(m=>/inhaltsstopp/i.test(m.t));
+ const ri=relInfo(),rel=ri.rel||todayISO(),dl=daysTo(rel);
+ const ms=wayPoints().sort((a,b)=>a.d.localeCompare(b.d));const next=ms.find(m=>!m.done&&daysTo(m.d)>=0);
+ const stop=ms.find(m=>/inhaltsstopp/i.test(m.t));const gk=ghKpis();
  const h=data.history;let pace="";if(h.length>1){const f=h[0],l=h[h.length-1],dd=Math.max(1,daysTo(l.d)-daysTo(f.d));pace=`Tempo ${((l.must-f.must)/dd).toFixed(1)} %/Tag, nötig ${dl>0?((100-l.must)/dl).toFixed(1):"–"} %/Tag`}else pace=dl>0?`nötig: ${((100-must.pct)/dl).toFixed(1)} %/Tag bis Release`:"";
  const blkOpen=subs.filter(s=>s.blk&&s.p<100).length,late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0).length,act=subs.filter(isActive).length;
  const ng=needsGroups(),nj=ng.reduce((a,g)=>a+g.items.length,0);
  const att=attention();
  const humans=people().filter(p=>p.k);
- const nowHtml=humans.map(p=>{const mine=[...eachSub(data)].filter(x=>x.s.o===p.k&&isActive(x.s));
+ const nowHtml=data.areas.some(a=>a.owner)||board.cards.length?humans.filter(p=>HUMANS(p.k)).map(personCard).join(""):humans.map(p=>{const mine=[...eachSub(data)].filter(x=>x.s.o===p.k&&isActive(x.s));
   if(!HUMANS(p.k)&&!mine.length)return"";
   return `<div class="now">${whoBadge(p.k,true)}<div><div class="row"><b>${esc(p.n)}</b>${p.away?`<span class="chip away">weg: ${esc(p.away)}</span>`:""}${p.focusAt?`<span class="note">${esc(ago(p.focusAt))}</span>`:""}</div>
    ${p.focus?`<div class="small">${esc(p.focus)}</div>`:""}
@@ -1024,24 +1039,24 @@ function tabStart(){
  const areas=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs),g=aggSubs(ss),gi=aggIg(ss);
   return `<div class="arow rowlink" data-goto-area="${a.id}"><span class="tt" style="font-weight:400">${esc(a.t)}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span>${gi.cnt?`<div class="bar"><i style="width:${gi.pct}%;background:var(--ok)"></i></div><span class="pv">${gi.pct.toFixed(0)}%</span>`:`<span class="note">–</span><span></span>`}</div>`}).join("");
  return `
- <section class="hero"><div><div class="big">${dl>=0?dl:"–"}<small>Tage bis Release</small></div>
-  <div class="lead">${wd(rel)} ${fmtDY(rel)}${next?`<br>Nächster Halt: <b>${esc(next.t)}</b>, ${wd(next.d)} ${fmtD(next.d)} (${daysTo(next.d)===0?"heute":"in "+daysTo(next.d)+" T"})`:""}${stop&&daysTo(stop.d)>=0?`<br>Inhaltsstopp in ${daysTo(stop.d)} Tagen`:""}</div></div>${ridge()}</section>
+ <section class="hero"><div><div class="big">${dl>=0?dl:"–"}<small>Tage bis ${ri.open?"Arbeitsziel":"Release"}</small></div>
+  <div class="lead">${ri.open?`<b>Release-Datum offen</b> bis zur App-ID (D-095). Arbeitsziel: `:""}${wd(rel)} ${fmtDY(rel)}${next?`<br>Nächster Halt: <b>${esc(next.t)}</b>, ${wd(next.d)} ${fmtD(next.d)} (${daysTo(next.d)===0?"heute":"in "+daysTo(next.d)+" T"})`:""}${stop&&daysTo(stop.d)>=0?`<br>Inhaltsstopp in ${daysTo(stop.d)} Tagen`:""}</div></div>${ridge()}</section>
  <section class="kpis">
   <div class="kpi" data-go="tasks" data-f='{"prio":"M"}'><div class="l">Must-Fortschritt</div><div class="v" style="color:var(--loden-t)">${must.pct.toFixed(0)} %</div><div class="s">${pace}</div></div>
-  <div class="kpi" data-go="game"><div class="l">Im Spiel testbar</div><div class="v" style="color:var(--wolle-t)">${igM.pct.toFixed(0)} %</div><div class="s">${igM.n.ok} testbar, ${igM.n.teil} teilweise, ${igM.cnt-igM.n.ok-igM.n.teil} noch nicht (Must)</div></div>
-  <div class="kpi" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'><div class="l">Release-Blocker offen</div><div class="v ${blkOpen?"bad-c":"ok-c"}">${blkOpen}</div><div class="s">von ${subs.filter(s=>s.blk).length} markierten</div></div>
-  <div class="kpi" data-go="tasks" data-f='{"stat":"late"}'><div class="l">Überfällig</div><div class="v ${late?"bad-c":""}">${late}</div><div class="s">Teilaufgaben mit Termin</div></div>
-  <div class="kpi" data-go="team"><div class="l">Gerade in Arbeit</div><div class="v">${act}</div><div class="s">${all.n} Teilaufgaben, ${subs.filter(s=>s.p>=100&&!s.drop).length} fertig</div></div>
+  <div class="kpi" data-go="github"><div class="l">Offene Issues</div><div class="v">${gk?gk.open:"–"}</div><div class="s">${gk?`${delta(gk.openD,true)} in 7 Tagen (${gk.opened} neu, ${gk.closed} zu)`:"GitHub noch nicht geladen"}</div></div>
+  <div class="kpi" data-go="github"><div class="l">PRs gemergt</div><div class="v">${gk?gk.merged:"–"}</div><div class="s">in den letzten 7 Tagen, ${(live.prs||[]).length} offen</div></div>
+  <div class="kpi" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'><div class="l">Release-Blocker offen</div><div class="v ${blkOpen?"bad-c":"ok-c"}">${blkOpen}</div><div class="s">von ${subs.filter(s=>s.blk).length} markierten${gk?`, ${gk.bugs} offene Bugs`:""}</div></div>
+  <div class="kpi" data-go="board"><div class="l">Brett-Fragen offen</div><div class="v ${board.questions.some(q=>q.open&&qAge(q)>2)?"warn-c":""}">${docs.at?board.questions.filter(q=>q.open).length:"–"}</div><div class="s">${docs.at?`${board.cards.length} Karten, ${board.overlaps.length} Überschneidungen`:"Brett noch nicht geladen"}</div></div>
   <div class="kpi" data-go="github"><div class="l">Wartet auf jemanden</div><div class="v ${nj?"warn-c":""}">${live.at?nj:"–"}</div><div class="s">${live.at?(ng.length?ng.map(g=>esc(g.p.n)+" "+g.items.length).join(", "):"Issues mit needs:…-Label"):"GitHub noch nicht geladen"}</div></div>
  </section>
  <section class="grid g21">
   <div class="panel"><div class="ph"><h2>Braucht Aufmerksamkeit</h2><span class="note">${att.length?att.length+" Punkte":""}</span></div>
    ${att.map(x=>`<div class="att"><span class="ic" style="background:${x.col}">${x.ic}</span><div style="min-width:0"><b>${x.title}</b><div class="small muted">${x.detail}</div>${x.items.map(it=>`<div class="li rowlink" data-goto-sub="${it.s.id}">${whoBadge(it.s.o)}<span class="tt">${esc(it.s.t)}</span>${dueChip(it.s)}</div>`).join("")}</div></div>`).join("")||`<div class="empty">Nichts Dringendes. Gut so.</div>`}
   </div>
-  <div class="panel"><div class="ph"><h2>Woran gerade gearbeitet wird</h2><span class="sp"></span><a href="#mine" class="small">Eigenen Stand eintragen</a></div>${nowHtml}</div>
+  <div class="panel"><div class="ph"><h2>Wer macht was</h2><span class="note">Brett, PRs, aktive Aufgaben</span><span class="sp"></span><a href="#mine" class="small">Eigenen Stand eintragen</a></div>${nowHtml}</div>
  </section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><div class="ph"><h2>Fortschritt je Gewerk</h2><span class="note">links Arbeitsstand, rechts im Spiel testbar</span></div>${areas}
+  <div class="panel"><div class="ph"><h2>Fortschritt je Bereich</h2><span class="note">links Arbeitsstand, rechts im Spiel testbar</span></div>${areas}
    <div class="legend"><span><b style="background:var(--ok)"></b>fertig bzw. im Spiel</span><span><b style="background:var(--wip)"></b>in Arbeit (anteilig)</span></div></div>
   <div class="panel"><h2>Verlauf</h2>${burnChart()}</div>
  </section>
@@ -1098,7 +1113,7 @@ const filterActive=()=>{const f=F();return !!((f.q||"").trim()||f.area||(f.who!=
 function filterBar(){const f=F();const ppl=people();
  return `<div class="filters">
   <input type="search" class="flt" data-k="q" value="${esc(f.q||"")}" placeholder="Suchen: Titel, Notiz, #Issue" aria-label="Suchen">
-  <select class="flt" data-k="area" aria-label="Gewerk"><option value="">Alle Gewerke</option>${data.areas.map(a=>`<option value="${a.id}" ${f.area===a.id?"selected":""}>${esc(a.t)}</option>`).join("")}</select>
+  <select class="flt" data-k="area" aria-label="Bereich"><option value="">Alle Bereiche</option>${data.areas.map(a=>`<option value="${a.id}" ${f.area===a.id?"selected":""}>${esc(a.t)}</option>`).join("")}</select>
   <select class="flt" data-k="who" aria-label="Person"><option value="__all">Alle Personen</option>${ppl.map(p=>`<option value="${esc(p.k)}" ${f.who===p.k?"selected":""}>${esc(p.n)}</option>`).join("")}</select>
   <select class="flt" data-k="prio" aria-label="Priorität"><option value="">Alle Prioritäten</option>${Object.entries(PRIO).map(([k,v])=>`<option value="${k}" ${f.prio===k?"selected":""}>${v}</option>`).join("")}</select>
   <select class="flt" data-k="stat" aria-label="Stand"><option value="">Alle Stände</option>${[["notdone","nicht fertig"],["open","offen (0 %)"],["started","begonnen"],["doing","in Arbeit"],["review","zur Prüfung"],["blocked","blockiert"],["done","fertig"],["late","überfällig"]].map(([k,v])=>`<option value="${k}" ${f.stat===k?"selected":""}>${v}</option>`).join("")}</select>
@@ -1132,13 +1147,13 @@ function tabTasks(){
    if(fAct&&!tasks)return"";const all=a.tasks.flatMap(t=>t.subs);const g=aggSubs(all);const open=fAct||ui.open[a.id];
    const nAct=all.filter(isActive).length,nBlk=all.filter(s=>s.blk&&s.p<100).length,nBl=all.filter(s=>s.st==="blocked"&&s.p<100).length,gi=aggIg(all);
    const info=[nAct?`<span class="st st-doing">${nAct} in Arbeit</span>`:"",nBl?`<span class="st st-blocked">${nBl} blockiert</span>`:"",nBlk?`<span class="chip blk">${nBlk} Blocker</span>`:"",gi.cnt?`<span class="note" title="im Spiel testbar">im Spiel ${gi.pct.toFixed(0)} %</span>`:""].join("");
-   return `<div class="area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}">${chev}<span class="t">${esc(a.t)} <span class="note" style="font-family:var(--body)">${a.tasks.length} Bereiche</span></span><span class="row" style="gap:6px">${info}</span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span></div>
+   return `<div class="area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}">${chev}<span class="t">${a.owner?whoBadge(a.owner)+" ":""}${esc(a.t)} <span class="note" style="font-family:var(--body)">${a.tasks.length} Themen</span></span><span class="row" style="gap:6px">${info}</span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span></div>
     <div class="abody"><div class="edit-only acts" style="padding:8px 16px 0"><input class="ed w" style="flex:1" data-area-t="${a.id}" value="${esc(a.t)}" aria-label="Gewerk umbenennen"><select class="ed" data-area-lane="${a.id}">${Object.entries(LANES).map(([k,v])=>`<option value="${k}" ${a.lane===k?"selected":""}>${v}</option>`).join("")}</select><button class="btn sm x" data-act="delArea" data-id="${a.id}">Gewerk löschen</button></div>
     ${tasks}<div class="edit-only acts" style="padding:8px 16px"><button class="btn sm" data-act="addTask" data-id="${a.id}">+ Bereich</button></div></div></div>`}).join("")||`<div class="panel empty">Keine Treffer. Filter zurücksetzen?</div>`;
-  body=`<div class="acts" style="margin:-4px 0 10px"><button class="btn sm" data-act="openAll">alle auf</button><button class="btn sm" data-act="closeAll">alle zu</button><span class="note edit-only">Bearbeiten ist an: Struktur ändern, Prozent und „Im Spiel“ per Knopf setzen.</span></div>`+body+`<div class="edit-only acts"><button class="btn" data-act="addArea">+ Gewerk</button></div>`;
+  body=prPanel()+`<div class="acts" style="margin:-4px 0 10px"><button class="btn sm" data-act="openAll">alle auf</button><button class="btn sm" data-act="closeAll">alle zu</button><span class="note edit-only">Bearbeiten ist an: Struktur ändern, Prozent und „Im Spiel“ per Knopf setzen.</span></div>`+body+`<div class="edit-only acts"><button class="btn" data-act="addArea">+ Gewerk</button></div>`;
  }
  setTimeout(()=>{const c=$("#fCount");if(c)c.textContent=fAct?shown+" von "+total+" Teilaufgaben":total+" Teilaufgaben"},0);
- return pagehead("Aufgaben","Alle Teilaufgaben bis zum Release, als Liste oder Board. Fahr über eine Zeile für die Aktionen; „Details“ ändert alles an einer Aufgabe. Struktur ändern: oben „Bearbeiten“.","")+KEYS()+filterBar()+body}
+ return pagehead("Arbeit","Alle Themen und Teilaufgaben nach Bereichen, als Liste oder Board. Issues und PRs gleichen sich selbst ab. Fahr über eine Zeile für die Aktionen; „Details“ ändert alles an einer Aufgabe. Struktur ändern: oben „Bearbeiten“.","")+KEYS()+filterBar()+body}
 
 // ================= Tab: Spielstand =================
 function tabGame(){
@@ -1353,18 +1368,164 @@ function tabIdeas(){
  (all.length?`<div class="board iboard">${IDEA_ST.map(([k,l])=>{const it=sorted(k);return `<div class="col"><h3><span>${l}</span><span class="note">${it.length}</span></h3>${it.map(card).join("")||`<div class="empty">–</div>`}</div>`}).join("")}</div>`
  :`<div class="panel"><div class="empty">Noch keine Ideen. Mit „Idee eintragen“ die erste festhalten, egal wie klein.</div></div>`)}
 
+// ================= 2.8: rebuild of the areas (one-time, from a file in the private data branch) =================
+// The plan file tracker/umbau.json lives next to the data (never in this public repo). Each plan runs once:
+// the data file is copied to tracker/backup/ first, then the plan is applied as normal operations (with log entry).
+let migBusy=false;
+function migrationOps(spec,d){
+ const ops=[],now=new Date().toISOString(),by={by:"Umbau",at:now};
+ for(const a of spec.areas||[])ops.push({k:"add",coll:"areas",item:Object.assign({tasks:[]},a)});
+ for(const [tid,aid] of Object.entries(spec.moveTasks||{}))ops.push({k:"tmove",id:tid,to:aid});
+ for(const [tid,t] of Object.entries(spec.renameTasks||{}))ops.push({k:"set",id:tid,f:{t}});
+ for(const [sid,tid] of Object.entries(spec.moveSubs||{}))ops.push({k:"move",id:sid,to:tid});
+ for(const [sid,f] of Object.entries(spec.subs||{})){const o=Object.assign({},f,{upd:by});if(+f.p>=100){o.doneAt=now;o.st=""}ops.push({k:"set",id:sid,f:o})}
+ // Simulate to see where every task ends up: tasks of removed people go to the owner of their new area (or nobody).
+ const sim=JSON.parse(JSON.stringify(d));for(const op of ops)applyOp(sim,op);
+ const gone=new Set(spec.dropPeople||[]),newIds=new Set((spec.areas||[]).map(a=>a.id));
+ // Topics the plan does not name (e.g. created after it was written) follow to a new area of the same lane.
+ const newAreas=sim.areas.filter(a=>newIds.has(a.id));
+ for(const a of sim.areas.filter(x=>!newIds.has(x.id)))for(const t of a.tasks.slice()){const to=newAreas.find(x=>x.lane===a.lane&&!x.owner)||newAreas.find(x=>x.lane===a.lane)||newAreas[0];if(!to)continue;const op={k:"tmove",id:t.id,to:to.id};applyOp(sim,op);ops.push(op)}
+ for(const a of sim.areas)for(const t of a.tasks)for(const s of t.subs)if(s.o&&gone.has(s.o))ops.push({k:"set",id:s.id,f:{o:a.owner||"",oPrev:s.o}});
+ for(const a of sim.areas)if(!newIds.has(a.id)&&!a.tasks.length)ops.push({k:"del",id:a.id});
+ for(const [k,f] of Object.entries(spec.people||{}))ops.push({k:"pset",p:k,f});
+ for(const k of gone)ops.push({k:"pdel",p:k});
+ ops.push({k:"meta",f:Object.assign({},spec.meta||{},{migrations:{[spec.id]:todayISO()}})});
+ return ops}
+async function runMigration(){
+ if(VIEW_ONLY||migBusy||!data||!remoteOK||!useRemote()||pending.length)return;
+ let spec=null;
+ try{const r=await api("/contents/tracker/umbau.json?ref="+encodeURIComponent(cfg.branch));if(!r.ok)return;const j=await r.json();spec=JSON.parse(b64d(j.content||""))}catch(e){return}
+ if(!spec||!spec.id||((data.meta.migrations||{})[spec.id]))return;
+ migBusy=true;
+ try{
+  const g=await ghGet();if(g.missing)throw new Error("Datendatei fehlt");
+  if((g.data.meta&&g.data.meta.migrations||{})[spec.id]){migBusy=false;return loadRemote()}
+  const bp="tracker/backup/progress_vor_"+spec.id+".json";
+  const ex=await api("/contents/"+encPath(bp)+"?ref="+encodeURIComponent(cfg.branch));
+  if(ex.status===404){const r=await api("/contents/"+encPath(bp),{method:"PUT",body:JSON.stringify({message:"tracker: Sicherung vor Umbau "+spec.id+" ["+personName(cfg.user)+"]",content:b64e(JSON.stringify(g.data,null,1)),branch:cfg.branch})});
+   if(!r.ok&&r.status!==422)throw new Error("Sicherung fehlgeschlagen ("+r.status+")")}
+  else if(!ex.ok)throw new Error("Sicherung nicht prüfbar ("+ex.status+")");
+  commit(migrationOps(spec,data),"Umbau: "+(spec.title||spec.id)+" (Sicherung: "+bp+")");
+ }catch(e){showBanner("Umbau nicht ausgeführt: "+esc(e.message)+". Die Daten sind unverändert.","err")}
+ migBusy=false}
+
+// ================= 2.8: pull requests without an issue =================
+// Open PRs and PRs merged in the last 14 days that name no issue. Placed by hand (meta.prTopic) or by the same
+// rules as issues: title words and the conventional-commit scope, inside the author's own area first.
+function prsWithoutIssue(){
+ const cut=new Date(Date.now()-14*864e5).toISOString();
+ const open=(live.prs||[]).filter(p=>!(p.refs||[]).length).map(p=>Object.assign({open:true,at:p.upd},p));
+ const merged=(live.merged||[]).filter(p=>!(p.refs||[]).length&&p.at>=cut).map(p=>Object.assign({open:false},p));
+ return[...open,...merged]}
+function prPlace(p){
+ const man=(data.meta.prTopic||{})[p.n];if(man){const f=findNode(data,man);if(f&&f.kind==="task")return{area:f.area,task:f.node,why:"von Hand",man:true}}
+ const k=ghPerson(p.user),oa=ownArea(k);const scope=(/^\w+\(([^)]+)\)/.exec(p.title||"")||[])[1]||"";
+ // PR titles are English: words are translated to the German topic vocabulary before matching.
+ const words=(scope+" "+String(p.title||"").replace(/^\w+(\([^)]*\))?!?:\s*/,"")).toLowerCase().split(/[^a-z0-9]+/).map(w=>EN_DE[w]||EN_DE[w.replace(/s$/,"")]||"").filter(Boolean);
+ if(!words.length)return oa?{area:oa,task:null,why:"Bereich der Person"}:null;
+ const pseudo={n:"pr"+p.n,title:[...new Set(words)].join(" "),labels:[],xr:{t:[],b:[]},assg:[]};
+ sortCache=null;const at=oa?issuePlace(pseudo,oa):issuePlace(pseudo);
+ return at||(oa?{area:oa,task:null,why:"Bereich der Person"}:null)}
+// Common words of English PR titles and commit scopes -> German words used in topic names.
+const EN_DE={sheep:"schaf",wool:"wolle",fleece:"fell",coat:"fell",shear:"scheren",shears:"scheren",cut:"scheren",cutter:"scheren",cutters:"scheren",tool:"werkzeuge",tools:"werkzeuge",
+ factory:"fabrik",industry:"fabrik",machine:"maschinen",conveyor:"foerderband",belt:"foerderband",knit:"stricken",workshop:"werkstatt",licence:"lizenzen",license:"lizenzen",
+ village:"dorf",town:"stadt",building:"gebaeude",house:"haus",shop:"laeden",shops:"laeden",world:"welt",map:"karte",villager:"dorfbewohner",npc:"dorfbewohner",animal:"tiere",chicken:"tiere",
+ player:"spielfigur",hand:"spielfigur",hands:"spielfigur",carry:"tragen",bag:"tasche",backpack:"rucksack",climb:"klettern",climbing:"klettern",rope:"seil",ropes:"seil",cable:"seilbahn",
+ save:"speichern",saves:"speichern",net:"mehrspieler",netcode:"mehrspieler",coop:"mehrspieler",lobby:"lobby",steam:"steam",achievement:"achievement",
+ hud:"anzeigen",ui:"anzeigen",menu:"menues",inventory:"inventar",audio:"musik",sound:"soundeffekte",music:"musik",loc:"lokalisierung",strings:"texte",
+ test:"tests",tests:"tests",campaign:"tests",playthrough:"tests",bot:"tests",bots:"tests",ci:"tests",perf:"leistung",lod:"leistung",fps:"leistung",
+ economy:"balancing",curve:"balancing",price:"balancing",prices:"balancing",sim:"balancing",balance:"balancing",transport:"transport",dog:"hund",dogs:"hund",drone:"drohnen",drones:"drohnen",
+ helper:"helfer",helpers:"helfer",sleep:"schlaf",finale:"finale",ending:"enden",endings:"enden",intro:"intro",store:"store",trailer:"trailer",marketing:"marketing",build:"builds",export:"builds",release:"builds"};
+const prLink=p=>`<a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener">#${p.n}</a>`;
+
+// ================= 2.8: board helpers =================
+const boardWho=short=>TL.personFor(short,people());
+const fileDate=n=>(/^(\d{4}-\d{2}-\d{2})/.exec(n||"")||[])[1]||"";
+const qAge=q=>-daysTo(q.meta.stand||fileDate(q.name)||todayISO());
+const cardAge=c=>c.meta.stand?-daysTo(c.meta.stand):null;
+function questionsFor(k){return board.questions.filter(q=>q.open&&TL.splitNames(q.meta.an).some(n=>{const w=boardWho(n);return w&&w.k===k}))}
+function cardsOf(k){return board.cards.filter(c=>{const w=boardWho(c.meta.wer);return w&&w.k===k})}
+const nameOf=short=>{const w=boardWho(short);return w?w.n:short};
+function mdLite(t){return String(t||"").split(/\r?\n/).filter(l=>l.trim()&&!/^<!--/.test(l.trim())).slice(0,40).map(l=>{const h=/^#+\s+(.*)/.exec(l);if(h)return`<div class="small"><b>${mdInline(h[1])}</b></div>`;
+ const b=/^\s*[-*]\s+(.*)/.exec(l);return b?`<div class="small">• ${mdInline(b[1])}</div>`:`<div class="small">${mdInline(l)}</div>`}).join("")}
+function cardHtml(c){const m=c.meta,age=cardAge(c);const w=boardWho(m.wer);
+ return `<div class="bcard"><div class="row">${w?whoBadge(w.k):""}<b>${esc(m.thread||c.name.replace(/\.md$/,""))}</b>${m.status?`<span class="chip">${esc(m.status)}</span>`:""}${age!==null&&age>3?`<span class="chip away">Stand ${age} T alt</span>`:""}</div>
+  <div class="note">${[m.branch?"Branch "+esc(m.branch):"",m.pr?"PR "+String(m.pr).split(/[ ,]+/).filter(Boolean).map(x=>{const n=x.replace(/\D/g,"");return n?`<a href="${ghUrl("/pull/"+n)}" target="_blank" rel="noopener">#${n}</a>`:esc(x)}).join(" "):"",m.issue?"Issue "+esc(m.issue):"",m.stand?"Stand "+fmtD(m.stand):""].filter(Boolean).join(" · ")}</div>
+  ${m.dateien?`<div class="note" style="overflow-wrap:anywhere" title="${esc(m.dateien)}">Dateien: ${esc(m.dateien.length>140?m.dateien.slice(0,139)+"…":m.dateien)}</div>`:""}
+  <details class="small"><summary>mehr</summary>${mdLite(c.body)}<div class="note"><a href="${ghUrl("/blob/main/docs/board/karten/"+encodeURIComponent(c.name))}" target="_blank" rel="noopener">Karte auf GitHub</a></div></details></div>`}
+function questionHtml(q){const m=q.meta,age=qAge(q);
+ return `<div class="li" style="grid-template-columns:minmax(0,1fr) auto"><span class="tt"><b>${esc(nameOf(m.von||"?"))} → ${esc(TL.splitNames(m.an).map(nameOf).join(", "))}:</b> ${esc(m.thema||q.name)} <a class="note" href="${ghUrl("/blob/main/docs/board/fragen/"+encodeURIComponent(q.name))}" target="_blank" rel="noopener">öffnen</a></span><span class="note ${age>2?"bad-c":""}">${age<=0?"heute":"seit "+age+" T"}</span></div>`}
+
+// ================= Tab: Brett =================
+function tabBoard(){
+ const docsAge=docs.at?"Stand "+ago(new Date(docs.at).toISOString()):"noch nicht geladen";
+ if(!board.cards.length&&!board.questions.length)return pagehead("Brett","Das Schwarze Brett aus docs/board/ in main: wer an was arbeitet, offene Fragen, Überschneidungen.","")+`<div class="panel empty">${useRemote()?"Wird geladen … ("+docsAge+")":"Mit Token sichtbar."}</div>`;
+ const openQ=board.questions.filter(q=>q.open).sort((a,b)=>qAge(b)-qAge(a));
+ const ppl=people().filter(p=>HUMANS(p.k));
+ const other=board.cards.filter(c=>!boardWho(c.meta.wer));
+ return pagehead("Brett",`Das Schwarze Brett aus <code>docs/board/</code> in main (nur lesen, ${esc(docsAge)}). Karten zeigen, wer woran arbeitet; Fragen, wer auf wen wartet.`,"")+`
+ ${board.overlaps.length?`<div class="panel" style="border-color:var(--c-bad-bd)"><h2>Überschneidungen (${board.overlaps.length})</h2><div class="note">Zwei Karten nennen dieselben Dateien. Erst abstimmen, dann weiterarbeiten.</div>${board.overlaps.map(o=>`<div class="small">${esc(o.a)} ↔ ${esc(o.b)}: <code>${esc(o.p)}</code> / <code>${esc(o.q)}</code></div>`).join("")}</div>`:""}
+ <section class="grid g2" style="margin-top:12px">
+  <div class="panel"><div class="ph"><h2>Offene Fragen</h2><span class="note">${openQ.length} warten auf Antwort, ${board.questions.length-openQ.length} beantwortet oder nur zur Info</span></div>
+   ${ppl.map(p=>{const qs=questionsFor(p.k);return qs.length?`<div class="small" style="margin-top:8px"><b>An ${esc(p.n)} (${qs.length})</b></div>`+qs.map(questionHtml).join(""):""}).join("")||`<div class="empty">Keine offenen Fragen.</div>`}</div>
+  <div class="panel"><h2>Personen</h2>${board.persons.map(x=>{const short=x.name.replace(/\.md$/,"");const w=boardWho(short);return `<details class="small"><summary>${w?whoBadge(w.k)+" ":""}<b>${esc(w?w.n:short)}</b></summary>${mdLite(x.body)}</details>`}).join("")||`<div class="empty">Keine Personen-Seiten.</div>`}</div>
+ </section>
+ <section class="grid g3" style="margin-top:12px">${ppl.map(p=>{const cs=cardsOf(p.k);return `<div class="panel"><div class="ph"><h2>${esc(p.n)}</h2><span class="note">${cs.length} ${cs.length===1?"Karte":"Karten"}</span></div>${cs.map(cardHtml).join("")||`<div class="empty">Keine Karte.</div>`}</div>`}).join("")}</section>
+ ${other.length?`<div class="panel" style="margin-top:12px"><h2>Ohne Zuordnung</h2>${other.map(cardHtml).join("")}</div>`:""}`}
+
+// ================= 2.8: cockpit pieces =================
+// Release: shown as working target while the date is open (meta.releaseOpen).
+function relInfo(){const rel=data.meta.release||"";return{rel,open:!!data.meta.releaseOpen,note:data.meta.releaseNote||""}}
+// Way to the release: dates from docs/ROADMAP.md when loaded (key dates and gates), else the hand-made milestones.
+function wayPoints(){
+ if(roadmap.length){const t=todayISO();return roadmap.filter(r=>!r.done&&(r.key||r.gate)).map((r,i)=>({id:"rm"+i,t:shortTitle(r.title),d:r.date,done:r.date<t,src:"roadmap"}))}
+ return(data.milestones||[]).slice()}
+const shortTitle=t=>{let x=String(t).replace(/\s*\([^)]*\)/g,"").split(/[:;]/)[0].trim();return x.length>32?x.slice(0,31)+"…":x};
+function personCard(p){
+ const cs=cardsOf(p.k),qs=questionsFor(p.k),prs=(live.prs||[]).filter(x=>ghPerson(x.user)===p.k),act=[...eachSub(data)].filter(x=>x.s.o===p.k&&isActive(x.s));
+ const ng=needsGroups().find(g=>g.p.k===p.k);
+ const items=[
+  ...cs.slice(0,5).map(c=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto"><span class="tt">${esc(c.meta.thread||c.name)}</span><span class="note">${esc(c.meta.status||"")}${cardAge(c)>3?' <b class="bad-c">alt</b>':""}</span></div>`),
+  ...prs.slice(0,4).map(x=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto"><span class="tt">PR ${prLink(x)} ${esc(x.title)}</span><span class="note">${x.draft?"Entwurf":"zur Prüfung"}</span></div>`),
+  ...act.slice(0,3).map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}" style="grid-template-columns:minmax(0,1fr) auto"><span class="tt">${esc(x.s.t)}</span><span class="pv">${x.s.p}%</span></div>`)].join("");
+ const waits=[qs.length?`<a href="#board">${qs.length} ${qs.length===1?"Brett-Frage":"Brett-Fragen"}</a>`:"",ng?`${ng.items.length} Issues mit ${esc(ng.label)}`:""].filter(Boolean).join(", ");
+ return `<div class="now">${whoBadge(p.k,true)}<div style="min-width:0"><div class="row"><b>${esc(p.n)}</b>${p.away?`<span class="chip away">weg: ${esc(p.away)}</span>`:""}<span class="note">${cs.length} Karten, ${prs.length} offene PRs</span></div>
+  ${p.role?`<div class="note">${esc(p.role)}</div>`:""}${p.focus?`<div class="small">${esc(p.focus)}</div>`:""}
+  ${waits?`<div class="small"><b style="color:#a2700f">Wartet auf ${esc(p.n)}:</b> ${waits}</div>`:""}
+  ${items||`<div class="note">nichts auf dem Brett eingetragen</div>`}</div></div>`}
+function boardAttention(add){
+ const oldQ=board.questions.filter(q=>q.open&&qAge(q)>2).sort((a,b)=>qAge(b)-qAge(a));
+ if(oldQ.length)add("?","#b07d14",`${oldQ.length} Brett-Fragen seit über 2 Tagen offen`,oldQ.slice(0,4).map(q=>`${esc(nameOf(q.meta.von||"?"))} → ${esc(TL.splitNames(q.meta.an).map(nameOf).join(", "))}: ${esc(q.meta.thema||q.name)} (${qAge(q)} T)`).join("<br>")+` <a href="#board">Brett</a>`);
+ if(board.overlaps.length)add("⇄","var(--alm)",`${board.overlaps.length} Überschneidungen auf dem Brett`,board.overlaps.slice(0,3).map(o=>`${esc(o.a)} ↔ ${esc(o.b)}`).join("<br>")+` <a href="#board">Brett</a>`);
+ const oldC=board.cards.filter(c=>cardAge(c)>3);if(oldC.length)add("…","#6f7d7a",`${oldC.length} Brett-Karten seit über 3 Tagen nicht aktualisiert`,oldC.slice(0,4).map(c=>`${esc(nameOf(c.meta.wer||"?"))}: ${esc(c.meta.thread||c.name)} (Stand ${fmtD(c.meta.stand)})`).join("<br>"));
+ const oldP=(live.prs||[]).filter(p=>p.created&&-daysTo(p.created.slice(0,10))>3);if(oldP.length)add("PR","#6f7d7a",`${oldP.length} PRs seit über 3 Tagen offen`,oldP.slice(0,4).map(p=>`${prLink(p)} ${esc(p.title)} (${esc(personName(ghPerson(p.user))||p.user)})`).join("<br>"))}
+// GitHub figures with the change against 7 days ago, computed from the issue list (exact for every day).
+function ghKpis(){const t=todayISO(),f=TL.addDays(t,-7);const days=TL.ghDaily(live.issues||{},f,t);if(!days.length)return null;
+ const a=days[0],b=days[days.length-1];return{open:b.open,openD:b.open-a.open,bugs:b.bugs,bugsD:b.bugs-a.bugs,merged:days.slice(1).reduce((x,d)=>x+d.merged,0),closed:days.slice(1).reduce((x,d)=>x+d.closed,0),opened:days.slice(1).reduce((x,d)=>x+d.opened,0)}}
+const delta=(d,goodDown)=>d?`<span class="${(d<0)===!!goodDown?"ok-c":"bad-c"}">${d>0?"+":""}${d}</span>`:"±0";
+
+// PRs without an issue, with the topic the tracker guesses; a choice by hand is kept (meta.prTopic).
+function prPanel(){
+ const list=prsWithoutIssue();if(!list.length)return"";
+ const topics=[];for(const a of data.areas)for(const t of a.tasks)if(!t.id.startsWith(INBOX_PREFIX))topics.push([t.id,(a.owner?personName(a.owner)+" · ":"")+t.t]);
+ const rows=list.map(p=>{const at=prPlace(p);const who=ghPerson(p.user);
+  return `<div class="prrow">${who?whoBadge(who):`<span class="note">${esc(p.user||"")}</span>`}<span class="tt">${prLink(p)} ${esc(p.title)} <span class="note">${p.open?(p.draft?"Entwurf":"offen"):"gemergt "+fmtD(p.at)}</span></span>
+   <span class="note">${at&&at.task?(at.man?"von Hand":"geschätzt"):""}</span>
+   <select class="ed" data-prtopic="${p.n}" aria-label="Thema für PR ${p.n}"><option value="">${at&&!at.task?"– "+esc(at.area.t.split(" · ")[0])+" –":"– kein Thema –"}</option>${topics.map(([id,l])=>`<option value="${esc(id)}" ${at&&at.task&&at.task.id===id?"selected":""}>${esc(l)}</option>`).join("")}</select></div>`}).join("");
+ return `<details class="panel" style="margin-bottom:12px" ${ui.prOpen?"open":""} ontoggle="ui.prOpen=this.open;saveUI()"><summary class="ph" style="cursor:pointer"><h2 style="display:inline">PRs ohne Issue</h2> <span class="note">${list.length} (offen oder in den letzten 14 Tagen gemergt). Ohne „Closes #…“ zählen sie nicht im Fortschritt, hier siehst du trotzdem, woran gearbeitet wurde.</span></summary>${rows}</details>`}
+
 // ================= Render =================
 function render(){
  if(!data)return;deferRender=false;
  const tab=TABS.some(t=>t[0]===ui.tab)?ui.tab:"start";
  const att=attention().length,act=[...eachSub(data)].filter(x=>x.s.o===me()&&isActive(x.s)).length;
- const badge={start:att?`<span class="cnt ${attention().some(x=>x.col==="var(--alm)")?"bad":""}">${att}</span>`:"",mine:act?`<span class="cnt">${act}</span>`:"",github:(live.prs||[]).length?`<span class="cnt">${live.prs.length}</span>`:"",ideas:(data.ideas||[]).filter(i=>(i.st||"new")==="new").length?`<span class="cnt">${data.ideas.filter(i=>(i.st||"new")==="new").length}</span>`:""};
+ const badge={start:att?`<span class="cnt ${attention().some(x=>x.col==="var(--alm)")?"bad":""}">${att}</span>`:"",mine:act?`<span class="cnt">${act}</span>`:"",github:(live.prs||[]).length?`<span class="cnt">${live.prs.length}</span>`:"",board:questionsFor(me()).length?`<span class="cnt">${questionsFor(me()).length}</span>`:"",ideas:(data.ideas||[]).filter(i=>(i.st||"new")==="new").length?`<span class="cnt">${data.ideas.filter(i=>(i.st||"new")==="new").length}</span>`:""};
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${l}${badge[k]||""}</a>`).join("");
  $("#hTitle").textContent=data.meta.title||"Projekt-Tracker";document.title=(data.meta.title?data.meta.title+" – ":"")+"Projekt-Tracker";
  $("#hSub").textContent=(data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker")+(live.at?" · GitHub abgeglichen "+ago(new Date(live.at).toISOString()):"");
  const sel=$("#meSel"),known=people().some(p=>p.k&&p.k===cfg.user);sel.innerHTML=(known?"":`<option value="" selected>– wählen –</option>`)+people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
  const who=$("#who");if(who)who.innerHTML=!known&&remoteOK&&people().some(p=>p.k)?`<div class="banner"><b>Wer bist du?</b> Bitte oben bei „Ich bin“ deinen Namen wählen, damit Änderungen mit deinem Namen gespeichert werden.</div>`:"";
- const fn={start:tabStart,mine:tabMine,tasks:tabTasks,game:tabGame,plan:tabPlan,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
+ const fn={start:tabStart,mine:tabMine,tasks:tabTasks,board:tabBoard,game:tabGame,plan:tabPlan,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
  $("#view").innerHTML=fn();
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
  const imp=$("#fImport");if(imp)imp.onchange=importJSON;
@@ -1539,6 +1700,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
  const el=e.target;
+ if(el.dataset.prtopic){const n=el.dataset.prtopic,v=el.value,f=v&&findNode(data,v);commit({k:"meta",f:{prTopic:{[n]:v}}},"PR #"+n+(f?" → "+f.node.t:" ohne Thema"));return}
  if(el.classList.contains("flt")){F()[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;saveUI();render();return}
  if(el.dataset.agenda){const f=findNode(data,el.dataset.agenda);if(f)commit({k:"set",id:f.node.id,f:{done:el.checked}},"Thema "+(el.checked?"erledigt":"wieder offen")+": "+f.node.t);return}
  if(el.dataset.taskT){const f=findNode(data,el.dataset.taskT);if(el.value&&el.value!==f.node.t)commit({k:"set",id:f.node.id,f:{t:el.value}},"Bereich umbenannt: "+el.value);return}

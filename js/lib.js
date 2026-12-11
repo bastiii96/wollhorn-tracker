@@ -78,7 +78,9 @@
       const fm = frontMatter(f.text) || { meta: {}, body: String(f.text || "") };
       const e = { name: f.name, meta: fm.meta, body: fm.body, bad: !frontMatter(f.text) };
       if (f.dir === "karten") out.cards.push(e);
-      else if (f.dir === "fragen") out.questions.push(Object.assign(e, { open: String(fm.meta.status || "").toLowerCase() !== "beantwortet" }));
+      else if (f.dir === "fragen") { const st = String(fm.meta.status || "").toLowerCase().trim();
+        // Waiting for an answer: "offen" or no status. "info" needs no answer, "beantwortet"/"entschieden"/"erledigt" are closed.
+        out.questions.push(Object.assign(e, { st, open: !st || st === "offen", info: st === "info" })); }
       else if (f.dir === "personen") out.persons.push(e);
     }
     out.overlaps = overlaps(out.cards);

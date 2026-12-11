@@ -59,7 +59,7 @@ const files = [
 const b = L.parseBoard(files);
 ok(b.cards.length === 3 && b.questions.length === 2, 'board: templates skipped');
 ok(b.overlaps.length === 1 && b.overlaps[0].a === 'a-x.md' && b.overlaps[0].b === 'b-y.md', 'board: overlap like board.py');
-ok(b.questions.filter(q => q.open).length === 1 && L.splitNames(b.questions[0].meta.an).join() === 'b,c', 'board: open questions and several recipients');
+ok(b.questions.filter(q => q.open).length === 1 && !b.questions[1].open && L.splitNames(b.questions[0].meta.an).join() === 'b,c', 'board: open questions and several recipients');
 ok(L.patternsOverlap('game/a/**', 'game') && !L.patternsOverlap('game/a/**', 'game/b/x.gd') && L.patternsOverlap('game/**/*.gd', 'game/a'), 'board: pattern rules');
 
 // People
