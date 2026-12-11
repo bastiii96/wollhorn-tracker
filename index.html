@@ -305,6 +305,7 @@ body.view .ro-hide{display:none!important}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .thumb{border:1px solid var(--line);border-radius:8px;padding:0;background:var(--soft);cursor:zoom-in;overflow:hidden}
 .thumb img{display:block;height:110px;min-width:70px;max-width:220px;object-fit:cover}
+.lamp{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none}.bugw{display:flex;gap:10px;align-items:flex-end}.bugw>div{display:flex;flex-direction:column;align-items:center;flex:1;gap:2px}.bugw .bars{display:flex;gap:3px;align-items:flex-end;height:62px}.bugw .bars i{display:block;width:12px;border-radius:3px 3px 0 0;min-height:1px}.decrow{padding:8px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -383,10 +384,10 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.8.0";
+const TRACKER_VERSION="2.9.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
-const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas"];
+const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps"];
 // 2.6.4: expense categories. Entries without "cat" are guessed from their text (shown as "geschätzt").
 const EXP_CATS=[["ki","KI-Dienste & Abos"],["art","Grafik & Assets"],["audio","Ton & Musik"],["steam","Steam & Veröffentlichung"],["mkt","Marketing"],["tech","Hardware & Software"],["other","Sonstiges"]];
 const EXP_GUESS=[[/steam|app.?id|direct.?geb/i,"steam"],[/claude|anthropic|higgsfield|meshy|tripo|openai|chatgpt|midjourney|elevenlabs|suno|\bki\b|\bai\b|credits?|\babo/i,"ki"],[/sound|musik|audio|\btöne?\b/i,"audio"],[/asset|modell|grafik|textur|illustr|logo|kapsel|capsule/i,"art"],[/werbung|anzeige|marketing|\bads?\b|tiktok|influenc|presse/i,"mkt"],[/laptop|\bpc\b|hardware|lizenz|software|domain|server/i,"tech"]];
@@ -428,7 +429,7 @@ function snapshot(d){const subs=allSubs(d),all=aggSubs(subs).pct,must=aggSubs(su
  const day=todayISO();const h=d.history||(d.history=[]);TL.fillHistory(h,day);const last=h[h.length-1];
  const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10,ig:Math.round(ig*10)/10};
  if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
-function emptyData(){return{schema:3,meta:{title:"",release:"",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],history:[],log:[]}}
+function emptyData(){return{schema:3,meta:{title:"",release:"",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],grades:[],fps:[],history:[],log:[]}}
 function buildSeed(){const d=SEED_DATA?JSON.parse(JSON.stringify(SEED_DATA)):emptyData();snapshot(d);return d}
 function normalize(){
  data.people=data.people&&data.people.length?data.people:DEFAULT_PEOPLE;data.meta=data.meta||{};
@@ -900,7 +901,7 @@ async function openFile(p,n){
 async function hydrateImgs(){for(const im of document.querySelectorAll("details[open] img[data-fp]:not([src])")){try{const b=await fetchFile(im.dataset.fp);im.src=URL.createObjectURL(new Blob([b],{type:MIME[fext(im.dataset.fp)]||"image/png"}))}catch(e){im.alt="nicht ladbar"}}}
 
 // ================= Shared pieces =================
-const TABS=[["start","Cockpit"],["mine","Meine Arbeit"],["tasks","Arbeit"],["board","Brett"],["game","Spielstand"],["plan","Zeitplan"],["team","Team"],["ideas","Ideen"],["github","GitHub"],["room","Team-Raum"]];
+const TABS=[["start","Cockpit"],["mine","Meine Arbeit"],["tasks","Arbeit"],["board","Brett"],["plan","Zeitplan & Gates"],["game","Spielstand & Qualität"],["dec","Entscheidungen"],["money","Geld"],["team","Team"],["ideas","Ideen"],["github","GitHub"],["room","Team-Raum"]];
 const chev=`<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function whoBadge(k,big){const p=person(k);return `<span class="who ${big?"big":""}" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
 const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?", geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
@@ -981,13 +982,14 @@ function ridge(){
   marks+=`<circle cx="${x}" cy="${y}" r="${isRel?7:5}" fill="${past?"#e0a526":"#2d5a4a"}" stroke="#f3f6f4" stroke-width="2"><title>${esc(m.t)}, ${wd(m.d)} ${fmtD(m.d)}${m.done?" (erledigt)":""}</title></circle>`;
   if(labelOf[m.id]){const lbl=labelOf[m.id];const w=lbl.length*8.2+10;
    const anc=x<w/2+L?"start":x>W-R-w/2?"end":"middle";const bx=anc==="start"?x-4:anc==="end"?x-w+4:x-w/2;
-   let placed=null;for(let k=0;k<6;k++){const ly=y-16-k*17;if(ly<14)break;const bb=[bx,ly-12,w,16];if(!hit(bb)){placed={ly,bb,k};break}}
-   if(!placed){const ly=Math.max(14,y-16);placed={ly,bb:[bx,ly-12,w,16],k:0}}
+   let placed=null;for(let k=0;k<6;k++){const ly=y-16-k*19;if(ly<14)break;const bb=[bx,ly-14,w,19];if(!hit(bb)){placed={ly,bb,k};break}}
+   if(!placed)for(let k=0;k<3;k++){const ly=y+24+k*19;if(ly>base-4)break;const bb=[bx,ly-14,w,19];if(!hit(bb)){placed={ly,bb,k:-1};break}}
+   if(!placed)continue;
    boxes.push(placed.bb);
-   if(placed.k>0)g+=`<line class="ml" x1="${x}" y1="${y-7}" x2="${x}" y2="${placed.ly+4}" stroke="#f3f6f4" stroke-opacity=".5" stroke-width="1"/>`;
+   if(placed.k!==0)g+=`<line class="ml" x1="${x}" y1="${placed.k<0?y+7:y-7}" x2="${x}" y2="${placed.k<0?placed.ly-13:placed.ly+4}" stroke="#f3f6f4" stroke-opacity=".5" stroke-width="1"/>`;
    g+=`<text class="ml" x="${anc==="start"?x-4:anc==="end"?x+4:x}" y="${placed.ly}" font-size="12.5" fill="#f3f6f4" text-anchor="${anc}">${esc(lbl)}</text>`}}
  g+=marks;
- g+=`<g transform="translate(${xr},${yAt(xr)-8})"><line x1="0" y1="0" x2="0" y2="-30" stroke="#f3f6f4" stroke-width="2"/><path d="M0,-30 L22,-24 L0,-18 Z" fill="#e0a526"/></g><text x="${xr}" y="${base+16}" font-size="12.5" fill="#f3f6f4" text-anchor="middle">Release ${fmtD(rel)}</text>`;
+ g+=`<g transform="translate(${xr},${yAt(xr)-8})"><line x1="0" y1="0" x2="0" y2="-30" stroke="#f3f6f4" stroke-width="2"/><path d="M0,-30 L22,-24 L0,-18 Z" fill="#e0a526"/></g><text x="${Math.min(xr,W-4)}" y="${base+16}" font-size="12.5" fill="#f3f6f4" text-anchor="end">${relInfo().open?"Ziel":"Release"} ${fmtD(rel)}</text>`;
  g+=`<g transform="translate(${tx},${yAt(tx)})"><circle r="9" fill="#e0a526" stroke="#1d2a2c" stroke-width="2"/></g><text x="${tx}" y="${base+16}" font-size="12.5" fill="#f3f6f4" text-anchor="middle">heute</text>`;
  return `<svg viewBox="0 0 ${W} ${H+10}" role="img" aria-label="Weg zum Release mit Meilensteinen">${g}</svg>`}
 
@@ -1156,38 +1158,46 @@ function tabTasks(){
  return pagehead("Arbeit","Alle Themen und Teilaufgaben nach Bereichen, als Liste oder Board. Issues und PRs gleichen sich selbst ab. Fahr über eine Zeile für die Aktionen; „Details“ ändert alles an einer Aufgabe. Struktur ändern: oben „Bearbeiten“.","")+KEYS()+filterBar()+body}
 
 // ================= Tab: Spielstand =================
+// ================= Tab: Spielstand & Qualität (2.9) =================
+function bugWeeks(n){const out=[];const t=todayISO();const mon=new Date(t+"T12:00:00");mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ for(let i=n-1;i>=0;i--){const s=isoOf(new Date(mon.getTime()-i*7*864e5)),e=TL.addDays(s,6);let inn=0,out_=0;
+  for(const x of Object.values(live.issues||{})){if(x.pr||!(x.labels||[]).includes("bug"))continue;const c=(x.created||"").slice(0,10),cl=(x.closed||"").slice(0,10);if(c>=s&&c<=e)inn++;if(x.state==="closed"&&cl>=s&&cl<=e)out_++}
+  out.push({s,inn,out:out_})}return out}
+function gradeTable(){const gs=(data.grades||[]).slice().sort((a,b)=>(a.d||"").localeCompare(b.d||"")).slice(-5);if(!gs.length)return`<div class="empty">Noch keine Noten eingetragen. Nach jedem Bericht die Noten je Bereich eintragen, dann entsteht hier ein Verlauf.</div>`;
+ const areas=[...new Set(gs.flatMap(g=>(g.g||[]).map(x=>x.a)))];
+ const cell=(g,a)=>{const x=(g.g||[]).find(y=>y.a===a);if(!x)return`<td class="note">–</td>`;const r=x.m?x.v/x.m:0;return`<td class="num"><b style="color:${r>=.99?"var(--ok)":r>=.7?"#b9861b":"var(--alm)"}">${x.v}</b><span class="note">/${x.m}</span></td>`};
+ return `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Bereich</th>${gs.map(g=>`<th title="${esc(g.src||"")}">${esc(fmtD(g.d))}<div class="note">${esc((g.src||"").slice(0,24))}</div></th>`).join("")}</tr></thead><tbody>${areas.map(a=>`<tr><td>${esc(a)}</td>${gs.map(g=>cell(g,a)).join("")}</tr>`).join("")}</tbody></table></div>
+ <div class="acts ro-hide">${gs.map(g=>`<button class="btn sm ghost" data-act="editGrade" data-id="${g.id}">${esc(fmtD(g.d))} ändern</button>`).join("")}</div>`}
 function tabGame(){
- const subs=allSubs(data);const ig=data.meta.igCheck||{};const art=latestBuild();
- const head=`<div class="row note" style="display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px"><span>Gewerk</span><span>Arbeitsstand</span><span>im Spiel testbar</span><span>Teilaufgaben nach Stand im Spiel</span></div>`;
- const rows=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs);const g=aggIg(ss);if(!g.cnt)return"";const w=aggSubs(ss.filter(rated));
-  return `<div class="rowlink" data-igarea="${a.id}" style="display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;padding:6px 0" title="Klick: was davon noch nicht im Spiel ist"><span class="tt" style="font-weight:400">${esc(a.t)}</span>
-  <div class="pcell"><div class="bar"><i style="width:${w.pct}%;background:var(--wip)"></i></div><span class="pv">${w.pct.toFixed(0)}%</span></div>
-  <div class="pcell"><div class="bar"><i style="width:${g.pct}%;background:var(--ok)"></i></div><span class="pv">${g.pct.toFixed(0)}%</span></div>
-  <div class="stack">${IG_ORDER.map(k=>g.n[k]?`<i style="width:${g.n[k]/g.cnt*100}%;background:${IG[k].c}" title="${esc(IG[k].l)}: ${g.n[k]}">${g.n[k]}</i>`:"").join("")}</div></div>`}).join("");
+ const ig=data.meta.igCheck||{};const builds=(data.builds||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+ const arts0=(live.artifacts||[]).filter(a=>a.os||/windows|linux/i.test(a.name));
+ const arts=[...arts0.filter(a=>a.branch==="main"&&!a.test).slice(0,2),...arts0.filter(a=>a.test).slice(0,4)];
+ const sev=openSev(),sevT=sev.P0+sev.P1+sev.P2+sev.P3+sev.none;const bw=bugWeeks(6),bmx=Math.max(1,...bw.flatMap(w=>[w.inn,w.out]));
+ const SEVC={P0:["var(--alm)","P0 Absturz, Sackgasse"],P1:["#d9822b","P1 schwer"],P2:["#e0a526","P2 störend"],P3:["#9aa6a0","P3 kosmetisch"],none:["#c9d1cc","ohne Stufe"]};
+ const fps=(data.fps||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+ // Old concept-vs-game view stays available, folded away.
+ const subs=allSubs(data);const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");
  const gaps=[...eachSub(data)].filter(x=>rated(x.s)&&IG[x.s.ig].v===0&&x.s.p>=50).sort((p,q)=>q.s.p-p.s.p);
- const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");const by={};for(const s of mustOpen)by[s.ig]=(by[s.ig]||0)+1;
- const builds=(data.builds||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
- const arts=(live.artifacts||[]).filter(a=>(a.branch==="main"||a.test)&&(a.os||/windows|linux/i.test(a.name))).slice(0,6);
- return pagehead("Spielstand","Was ist im Spiel wirklich testbar, und was gibt es nur als Konzept oder Code? Nach jedem Spieleabend: Playtest eintragen und „Im Spiel“ der getesteten Punkte anpassen.",`<button class="btn pri ro-hide" data-act="addBuild">Playtest eintragen</button>`)+`
- <section class="panel"><div class="ph"><h2>Konzept gegen Spiel</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="igDone">Ingame-Prüfung neu eintragen</button></div>
-  <div class="note" style="margin-bottom:10px">Fortschritt % ist der Arbeitsstand. „Im Spiel“ sagt, was man in der exe testen kann. ${ig.at?`Letzte Prüfung: <b>${esc(fmtDY(ig.at))}</b> von ${esc(ig.by||"?")} gegen ${esc(ig.ref||ig.sha||"")}. ${esc(ig.how||"")}`:"Noch nicht geprüft."}
-  ${art&&ig.sha&&art.sha!==ig.sha?`<br><b class="warn-c">Seitdem gibt es einen neuen Build (${esc(art.sha)}, ${esc(timeDE(art.at))}).</b>`:""}</div>
-  ${rows?head+rows:`<div class="empty">Noch keine Teilaufgabe bewertet.</div>`}
-  <div class="legend">${IG_ORDER.map(k=>`<span><b style="background:${IG[k].c}"></b>${esc(IG[k].l)}</span>`).join("")}</div>
+ return pagehead("Spielstand & Qualität","Builds, Spieltests, Noten aus den Berichten, Bugs und FPS. Nach jedem Spieleabend einen Playtest eintragen.",`<button class="btn pri ro-hide" data-act="addBuild">Playtest eintragen</button>`)+`
+ <section class="grid g2">
+  <div class="panel"><div class="ph"><h2>Builds</h2><span class="note">main und Test-Builds</span></div>${arts.length?`<div class="rows">${arts.map(a=>`<div class="row small"><span class="chip ${a.test?"mixed":"good"}">${a.test?"Test":"main"}</span><span class="tt" style="font-weight:400"><b>${esc(a.name)}</b> <span class="note">${esc(a.sha||"")}</span></span><span class="note">${esc(timeDE(a.at))}</span><a href="${ghUrl("/actions/runs/"+a.run)}" target="_blank" rel="noopener">laden</a></div>`).join("")}</div>`:`<div class="empty">${useRemote()?"keine aktuellen Builds gefunden":"Mit Token sichtbar."}</div>`}
+   <div class="note" style="margin-top:6px">Download braucht GitHub-Login. Artefakte laufen nach einigen Tagen ab.</div></div>
+  <div class="panel"><div class="ph"><h2>Noten aus den Berichten</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addGrade">Noten eintragen</button></div>${gradeTable()}</div>
  </section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><h2>Größte Abweichungen</h2><div class="note">Arbeitsstand ab 50 %, im Spiel aber nicht testbar.</div>
-   <div class="rows" style="max-height:420px;overflow:auto">${gaps.map(x=>`<div class="row small rowlink" data-goto-sub="${x.s.id}"><span class="pv">${x.s.p}%</span>${igBadge(x.s)}${prioChip(x.s)}<span class="tt" style="font-weight:400">${esc(x.s.t)}</span><span class="note">${esc(x.t.t)}</span></div>`).join("")||`<div class="empty">keine</div>`}</div></div>
-  <div class="panel"><h2>Bis zum fertigen Spiel fehlt im Spiel noch</h2><div class="note" style="margin-bottom:6px">${mustOpen.length} Must-Teilaufgaben sind noch nicht voll im Spiel.</div>
-   ${["teil","code","konzept","fehlt"].map(k=>`<div class="load rowlink" data-igfilter="${k}"><span><span class="ig ig-${k}">${esc(IG[k].s)}</span></span><div class="bar"><i style="width:${mustOpen.length?(by[k]||0)/mustOpen.length*100:0}%;background:${IG[k].c}"></i></div><span class="pv">${by[k]||0}</span></div>`).join("")}
-   <div class="note" style="margin-top:8px">„nur Code“: gebaut, aber im Spiel nicht erreichbar (Testwelt, Schalter aus, offener PR, Datei nicht eingebunden). Klick filtert die Aufgabenliste.</div></div>
+  <div class="panel"><div class="ph"><h2>Offene Bugs</h2><span class="note">${sevT} offen</span><span class="sp"></span><a class="small" href="${ghUrl("/issues?q=is%3Aopen+label%3Abug")}" target="_blank" rel="noopener">auf GitHub</a></div>
+   ${Object.keys(SEVC).map(k=>`<div class="load"><span>${esc(SEVC[k][1])}</span><div class="bar"><i style="width:${sevT?sev[k]/sevT*100:0}%;background:${SEVC[k][0]}"></i></div><span class="pv">${sev[k]}</span></div>`).join("")}
+   <h3 style="margin:12px 0 4px">Zu- und Abgang je Woche</h3>
+   <div class="bugw">${bw.map(w=>`<div title="Woche ab ${fmtD(w.s)}: ${w.inn} neu, ${w.out} geschlossen"><div class="bars"><i style="height:${w.inn/bmx*60}px;background:var(--alm)"></i><i style="height:${w.out/bmx*60}px;background:var(--ok)"></i></div><span class="note">${fmtD(w.s)}</span><span class="note">+${w.inn} / −${w.out}</span></div>`).join("")}</div>
+   <div class="legend"><span><b style="background:var(--alm)"></b>neu</span><span><b style="background:var(--ok)"></b>geschlossen</span></div></div>
+  <div class="panel"><div class="ph"><h2>FPS-Messungen</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addFps">Messung eintragen</button></div>
+   ${fps.length?`<table class="t"><thead><tr><th>Datum</th><th>Gerät</th><th>Szene</th><th>FPS</th><th>Wer</th><th></th></tr></thead><tbody>${fps.map(f=>`<tr><td>${esc(fmtDY(f.d))}</td><td>${esc(f.dev)}</td><td>${esc(f.scene)}</td><td class="num"><b>${esc(f.fps)}</b></td><td>${esc(personName(f.by||""))}</td><td><button class="btn sm ghost ro-hide" data-act="delItem" data-id="${f.id}" aria-label="Messung löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Messung. Gerät, Szene und FPS eintragen, z. B. nach einem Test auf dem Laptop.</div>`}</div>
  </section>
- <section class="grid g21" style="margin-top:16px">
-  <div class="panel"><div class="ph"><h2>Playtest-Berichte</h2><span class="note">${builds.length?builds.length+" Berichte":""}</span><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addBuild">Playtest eintragen</button></div>
-   ${builds.length?builds.map((b,i)=>ptCard(b,i===0)).join(""):`<div class="empty">Noch kein Playtest eingetragen. Nach jedem Spieleabend festhalten: welcher Build, wer, was gut lief, welche Probleme und Bugs, welche Ideen. Aus jedem Befund lässt sich direkt eine Aufgabe anlegen.</div>`}</div>
-  <div class="panel"><h2>Neueste Builds aus main</h2>${arts.length?`<div class="rows">${arts.map(a=>`<div class="small"><b>${esc(a.name)}</b> ${esc(a.sha||"")}<br><span class="note">${esc(timeDE(a.at))}, ${(a.size/1048576).toFixed(0)} MB</span> <a href="${ghUrl("/actions/runs/"+a.run)}" target="_blank" rel="noopener">Download auf GitHub</a></div>`).join("")}</div>`:`<div class="empty">${useRemote()?(live.err&&live.err.artifacts?"Nicht lesbar: "+esc(live.err.artifacts):"wird geladen …"):"Mit Token sichtbar."}</div>`}
-   <div class="note" style="margin-top:6px">Download braucht GitHub-Login. Artefakte laufen nach einigen Tagen ab.</div></div>
- </section>`}
+ <section class="panel" style="margin-top:16px"><div class="ph"><h2>Playtest-Berichte</h2><span class="note">${builds.length?builds.length+" Berichte":""}</span><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addBuild">Playtest eintragen</button></div>
+  ${builds.length?builds.map((b,i)=>ptCard(b,i===0)).join(""):`<div class="empty">Noch kein Playtest eingetragen. Nach jedem Spieleabend festhalten: welcher Build, wer, Eindruck nach 10, 30 und 60 Minuten, Probleme, Ideen.</div>`}</section>
+ <details class="panel" style="margin-top:16px"><summary><b>Archiv: Konzept gegen Spiel</b> <span class="note">${ig.at?"letzte Prüfung "+esc(fmtDY(ig.at)):"nie geprüft"}, ${mustOpen.length} Must-Punkte nicht voll im Spiel, ${gaps.length} große Abweichungen</span></summary>
+  <div class="rows" style="max-height:360px;overflow:auto;margin-top:8px">${gaps.map(x=>`<div class="row small rowlink" data-goto-sub="${x.s.id}"><span class="pv">${x.s.p}%</span>${igBadge(x.s)}${prioChip(x.s)}<span class="tt" style="font-weight:400">${esc(x.s.t)}</span><span class="note">${esc(x.t.t)}</span></div>`).join("")||`<div class="empty">keine</div>`}</div>
+  <div class="acts"><button class="btn sm ro-hide" data-act="igDone">Ingame-Prüfung neu eintragen</button></div></details>`}
 
 const RATE={gut:["good","gut"],gemischt:["mixed","gemischt"],schlecht:["badr","schlecht"]};
 const canOpenFiles=()=>useRemote()&&!!cfg.token;
@@ -1196,36 +1206,115 @@ function fileList(fs){const ok=canOpenFiles();
  return (im.length&&ok?`<div class="thumbs">${im.map(f=>`<button class="thumb" data-act="openFile" data-p="${esc(f.p)}" data-n="${esc(f.n)}" title="${esc(f.n)}"><img data-fp="${esc(f.p)}" alt="${esc(f.n)}"></button>`).join("")}</div>`:"")+
   `<ul class="flist">${(ok?ot:fs).map(f=>`<li>${ok?`<button class="btn sm" data-act="openFile" data-p="${esc(f.p)}" data-n="${esc(f.n)}">${fext(f.n)==="pdf"?"öffnen":"herunterladen"}</button>`:""}<span class="fn">${esc(f.n)}</span> <span class="note">${fsize(f.sz||0)}</span></li>`).join("")}</ul>`}
 function ptCard(b,open){
- const secs=[["good","Was lief gut"],["bad","Probleme und Bugs"],["ideas","Ideen und nächste Schritte"],["notes","Notizen"]].filter(([k])=>(b[k]||"").trim());
+ const secs=[["q10","Nach 10 Minuten"],["q30","Nach 30 Minuten"],["q60","Nach 60 Minuten"],["good","Was lief gut"],["bad","Probleme und Bugs"],["ideas","Ideen und nächste Schritte"],["notes","Notizen"]].filter(([k])=>(b[k]||"").trim());
  const prev=secs.map(([k])=>b[k]).join(" · ").replace(/\s+/g," ").slice(0,160);const r=RATE[b.r];
  return `<details class="pt" ${open?"open":""}><summary><b>${esc(fmtDY(b.d))}</b>${b.ref?`<code>${esc(b.ref)}</code>`:""}${r?`<span class="chip ${r[0]}">${r[1]}</span>`:""}<span class="note">${esc(b.who||"")}${b.players?", "+esc(b.players)+" Spieler":""}${b.dur?", "+esc(b.dur):""}</span><span class="preview">${esc(prev)}</span></summary>
   ${secs.map(([k,l])=>`<div class="sec"><h4>${l}</h4><div class="txt">${esc(b[k])}</div></div>`).join("")||((b.files||[]).length?"":`<div class="empty">Kein Text.</div>`)}
   ${(b.files||[]).length?`<div class="sec"><h4>Anhänge (${b.files.length})</h4>${fileList(b.files)}</div>`:""}
   <div class="acts ro-hide" style="margin-top:10px"><button class="btn sm pri" data-act="taskFromBuild" data-id="${b.id}">Aufgabe aus Befund anlegen</button><button class="btn sm" data-act="editBuild" data-id="${b.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${b.id}">löschen</button></div></details>`}
-// ================= Tab: Zeitplan =================
+// ================= Tab: Zeitplan & Gates (2.9) =================
+const STEAM_STEPS=[["appid","App-ID von Valve erhalten"],["store","Store-Seite eingereicht und freigegeben"],["coming","„Demnächst“-Seite live (mindestens 2 Wochen vor Release)"],["steamfeat","Achievements, Cloud und Steam Input eingerichtet"],["rc1","Release-Kandidat 1 hochgeladen"],["rc2","Release-Kandidat 2 hochgeladen"],["rc3","Release-Kandidat 3 (Freigabe-Build)"],["soak","Dauertest 3 Nächte in Folge grün"],["review","Build-Prüfung durch Valve bestanden"],["keys","Presse- und Streamer-Keys verschickt"]];
+const openSev=()=>{const n={P0:0,P1:0,P2:0,P3:0,none:0};for(const i of Object.values(live.issues||{})){if(i.pr||i.state!=="open"||!(i.labels||[]).includes("bug"))continue;const s=["P0","P1","P2","P3"].find(p=>i.labels.includes(p));n[s||"none"]++}return n};
+// A traffic light for one roadmap line: green done, red overdue, amber next up, grey later.
+function lightOf(r,next){const t=todayISO();return r.done?"ok":r.date<t?"bad":r===next?"warn":"later"}
+const LIGHT={ok:["var(--ok)","erledigt"],bad:["var(--alm)","überfällig"],warn:["#e0a526","als Nächstes"],later:["#9aa6a0","später"]};
+const dot=k=>`<span class="lamp" style="background:${LIGHT[k][0]}" title="${LIGHT[k][1]}"></span>`;
+function blockerRows(){const sec=gates.find(s=>s.n==="4");if(!sec)return[];const sev=openSev(),chk=data.meta.relBlk||{};
+ return sec.items.map(it=>{const t=it.t,key=t.toLowerCase().replace(/[^a-z0-9äöüß]+/g,"-").slice(0,40);
+  if(/P0\s*\/\s*P1/.test(t)){const n=sev.P0+sev.P1;return{t,key,auto:true,state:n?"bad":"ok",info:n?n+" offen":"keine offen"}}
+  const c=chk[key];return{t,key,auto:false,state:c?"ok":"bad",info:c?"erledigt "+fmtD(c):"offen"}})}
 function tabPlan(){
- const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));const nextI=ms.findIndex(m=>daysTo(m.d)>=0&&!m.done);
+ const ri=relInfo(),t=todayISO();const rm=roadmap.slice().sort((a,b)=>a.date.localeCompare(b.date));const next=rm.find(r=>!r.done&&r.date>=t);
+ const gatesRm=rm.filter(r=>r.gate);const phases=(gates.find(s=>s.n==="3")||{items:[]}).items;const blk=blockerRows();const steam=data.meta.steam||{};
+ const ms=(data.milestones||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));
  const mon=new Date();mon.setHours(12,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
  const weeks=[0,1,2,3].map(i=>{const s=new Date(mon.getTime()+i*7*864e5),e=new Date(s.getTime()+6*864e5);return{s:isoOf(s),e:isoOf(e)}});
  const subs=[...eachSub(data)];
  const weekHtml=weeks.map((w,i)=>{const items=subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due>=w.s&&x.s.due<=w.e).sort((a,b)=>a.s.due.localeCompare(b.s.due));
-  const mm=ms.filter(m=>m.d>=w.s&&m.d<=w.e);const lateItems=i===0?subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due<w.s):[];
+  const rr=[...rm.filter(r=>r.date>=w.s&&r.date<=w.e),...ms.filter(m=>m.d>=w.s&&m.d<=w.e).map(m=>({title:m.t,when:wd(m.d)+" "+fmtD(m.d),done:m.done}))];const lateItems=i===0?subs.filter(x=>x.s.due&&x.s.p<100&&x.s.due<w.s):[];
   return `<div class="week ${i===0?"cur":""}"><h3>${i===0?"Diese Woche":i===1?"Nächste Woche":"KW ab "+fmtD(w.s)}</h3><div class="note">${fmtD(w.s)} bis ${fmtD(w.e)}</div>
-  ${mm.map(m=>`<div class="ms-line">◆ ${esc(m.t)} <span class="note" style="font-weight:400">${wd(m.d)} ${fmtD(m.d)}</span></div>`).join("")}
+  ${rr.map(r=>`<div class="ms-line">${r.done?"✓":"◆"} ${esc(shortTitle(r.title))} <span class="note" style="font-weight:400">${esc(r.when)}</span></div>`).join("")}
   ${lateItems.length?`<div class="small bad-c" style="margin-top:6px">${lateItems.length} überfällig aus früheren Wochen</div>`:""}
-  <div class="rows">${items.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}">${whoBadge(x.s.o)}<span class="tt">${esc(x.s.t)}</span><span class="note">${wd(x.s.due)}</span></div>`).join("")||(mm.length?"":`<div class="empty">nichts fällig</div>`)}</div></div>`}).join("");
- const nodue=subs.filter(x=>!x.s.due&&x.s.p<100&&x.s.prio==="M"&&x.s.blk).length;
- return pagehead("Zeitplan","Meilensteine und Termine bis zum Release. Termine einzelner Aufgaben setzt du in „Details“.",`<button class="btn ro-hide" data-act="addMs">+ Meilenstein</button>`)+`
- <section class="panel"><div class="ph"><h2>Weg zum Release</h2></div><div style="background:var(--hero);border-radius:12px;padding:8px 10px">${ridge()}</div></section>
- <section style="margin-top:16px"><div class="ph"><h2>Die nächsten vier Wochen</h2><span class="note">Termine der Teilaufgaben und Meilensteine</span></div><div class="weeks">${weekHtml}</div>
-  ${nodue?`<div class="note" style="margin-top:6px">${nodue} Release-Blocker haben noch keinen Termin. <a href="#tasks" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'>Anzeigen</a></div>`:""}</section>
+  <div class="rows">${items.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}">${whoBadge(x.s.o)}<span class="tt">${esc(x.s.t)}</span><span class="note">${wd(x.s.due)}</span></div>`).join("")||(rr.length?"":`<div class="empty">nichts fällig</div>`)}</div></div>`}).join("");
+ const steamDone=STEAM_STEPS.filter(([k])=>steam[k]).length;const blkOpen=blk.filter(b=>b.state!=="ok").length;
+ return pagehead("Zeitplan & Gates","Termine kommen aus docs/ROADMAP.md, Gates und Release-Blocker aus docs/QUALITY_GATES.md. Eigene Termine sind nur eine Ergänzung.",`<button class="btn ro-hide" data-act="addMs">+ eigener Termin</button>`)+`
+ <section class="panel"><div class="ph"><h2>Weg zum Release</h2><span class="note">${ri.open?"Release-Datum offen"+(ri.note?": "+esc(ri.note):""):"Release "+esc(fmtDY(ri.rel))}</span></div><div style="background:var(--hero);border-radius:12px;padding:8px 10px">${ridge()}</div></section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><div class="ph"><h2>Meilensteine</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addMs">+ Meilenstein</button></div>
-   ${ms.map((m,i)=>{const dt=daysTo(m.d);return `<div class="msi ${m.done||dt<0?"past":i===nextI?"next":""}"><span class="note">${wd(m.d)} ${fmtDY(m.d)}</span><span class="tt">${m.done?"✓ ":""}${esc(m.t)}</span>
+  <div class="panel"><div class="ph"><h2>Gates</h2><span class="note">aus der Roadmap</span></div>
+   ${gatesRm.length?`<div class="rows">${gatesRm.map(r=>{const k=lightOf(r,gatesRm.find(g=>!g.done&&g.date>=t));return `<div class="row small">${dot(k)}<b style="min-width:62px">Gate ${esc(r.gate)}</b><span class="tt" style="font-weight:400">${esc(r.title.replace(/^GATE\s*\d\s*/i,""))}</span><span class="note">${esc(r.when)} · ${LIGHT[k][1]}</span></div>`}).join("")}</div>`:`<div class="empty">${useRemote()?"Roadmap wird geladen …":"Mit Token sichtbar."}</div>`}
+   ${phases.length?`<details style="margin-top:10px"><summary class="small"><b>Ausgangskriterien je Phase</b> <span class="note">(Richtwerte)</span></summary><div class="rows" style="margin-top:6px">${phases.map(p=>`<div class="small"><b>${esc(p.k||"")}</b> ${mdInline(p.t)}</div>`).join("")}</div></details>`:""}</div>
+  <div class="panel"><div class="ph"><h2>Release-Blocker</h2><span class="note">${blk.length?(blkOpen?blkOpen+" von "+blk.length+" offen":"alle erfüllt"):""}</span></div>
+   ${blk.length?`<div class="rows">${blk.map(b=>`<div class="row small">${dot(b.state)}<span class="tt" style="font-weight:400">${mdInline(b.t)}</span><span class="note">${esc(b.info)}</span>${b.auto?`<span class="note">automatisch</span>`:`<input type="checkbox" class="ro-hide" data-relblk="${esc(b.key)}" ${b.state==="ok"?"checked":""} ${VIEW_ONLY?"disabled":""} aria-label="erledigt">`}</div>`).join("")}</div>
+   <div class="note" style="margin-top:6px">„Offene P0/P1“ prüft der Tracker selbst aus den Issues, den Rest hakt ihr ab.</div>`:`<div class="empty">${useRemote()?"wird geladen …":"Mit Token sichtbar."}</div>`}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Roadmap</h2><span class="note">${rm.filter(r=>r.done).length} von ${rm.length} erledigt</span><span class="sp"></span><a class="small" href="${ghUrl("/blob/main/docs/ROADMAP.md")}" target="_blank" rel="noopener">Datei</a></div>
+   <div class="rows" style="max-height:520px;overflow:auto">${rm.map(r=>{const k=lightOf(r,next);return `<div class="row small" ${r.key?'style="font-weight:600"':""}>${dot(k)}<span class="note" style="min-width:96px">${esc(r.when)}</span><span class="tt" style="font-weight:inherit">${esc(r.title)}</span></div>`}).join("")||`<div class="empty">${useRemote()?"wird geladen …":"Mit Token sichtbar."}</div>`}</div></div>
+  <div class="panel"><div class="ph"><h2>Steam-Release</h2><span class="note">${steamDone} von ${STEAM_STEPS.length}</span></div>
+   <div class="rows">${STEAM_STEPS.map(([k,l])=>`<label class="row small"><input type="checkbox" data-steam="${k}" ${steam[k]?"checked":""} ${VIEW_ONLY?"disabled":""}><span class="tt" style="font-weight:400">${esc(l)}</span><span class="note">${steam[k]?fmtD(steam[k]):""}</span></label>`).join("")}</div>
+   <div class="note" style="margin-top:6px">Termine dazu ergeben sich, sobald die App-ID da ist (D-095).</div></div>
+ </section>
+ <section style="margin-top:16px"><div class="ph"><h2>Die nächsten vier Wochen</h2><span class="note">Roadmap-Termine und Termine der Teilaufgaben</span></div><div class="weeks">${weekHtml}</div></section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Eigene Termine</h2><span class="note">Ergänzung zur Roadmap</span><span class="sp"></span><button class="btn sm ro-hide" data-act="addMs">+ Termin</button></div>
+   ${ms.map(m=>{const dt=daysTo(m.d);return `<div class="msi ${m.done||dt<0?"past":""}"><span class="note">${wd(m.d)} ${fmtDY(m.d)}</span><span class="tt">${m.done?"✓ ":""}${esc(m.t)}</span>
     <span class="row"><span class="note">${m.done?"erledigt":dt===0?"heute":dt>0?"in "+dt+" T":"vor "+(-dt)+" T"}</span><span class="ro-hide"><button class="btn sm ghost" data-act="msDone" data-id="${m.id}">${m.done?"offen":"erledigt"}</button><button class="btn sm ghost" data-act="editMs" data-id="${m.id}">ändern</button></span></span></div>`}).join("")||`<div class="empty">keine</div>`}
-   <div class="note" style="margin-top:8px">Release-Datum: ${wd(data.meta.release||"2026-12-28")} ${fmtDY(data.meta.release||"2026-12-28")} <button class="btn sm ghost ro-hide" data-act="editRelease">ändern</button></div></div>
+   <div class="note" style="margin-top:8px">${ri.open?"Release-Datum offen (Arbeitsziel "+esc(fmtDY(ri.rel))+")":"Release-Datum: "+wd(ri.rel)+" "+fmtDY(ri.rel)} <button class="btn sm ghost ro-hide" data-act="editRelease">ändern</button></div></div>
   <div class="panel"><h2>Verlauf</h2>${burnChart()}</div>
  </section>`}
+
+// ================= Tab: Entscheidungen (2.9) =================
+// Highest D number seen on the previous visit, read once per page load.
+const decSeenPrev=+(localStorage.getItem("wh_dec_seen")||0);
+const dnum=id=>+(String(id).match(/\d+/)||[0])[0];
+function tabDec(){
+ const all=decisions.slice();const repBy={};for(const d of all){for(const r of d.replaces||[])repBy[r]=repBy[r]||d.id;for(const b of d.replacedBy||[])repBy[d.id]=repBy[d.id]||b}
+ const maxD=Math.max(0,...all.filter(d=>d.id.startsWith("D-")).map(d=>dnum(d.id)));if(maxD)localStorage.setItem("wh_dec_seen",String(maxD));
+ const isNew=d=>d.id.startsWith("D-")&&decSeenPrev>0&&dnum(d.id)>decSeenPrev;
+ const f=ui.decF||"all";const authors=[...new Set(all.map(d=>d.by).filter(Boolean))].sort();
+ const list=all.filter(d=>f==="all"||(f==="new"&&isNew(d))||(f==="old"&&repBy[d.id])||(f==="V"&&d.id.startsWith("V-"))||(f.startsWith("by:")&&d.by===f.slice(3)))
+  .sort((a,b)=>(a.id[0]===b.id[0]?dnum(b.id)-dnum(a.id):a.id[0]==="V"?-1:1));
+ const nNew=all.filter(isNew).length,nOld=Object.keys(repBy).length,nV=all.filter(d=>d.id.startsWith("V-")).length;
+ const chip=(v,l,n)=>`<button class="btn sm ${f===v?"pri":""}" data-decf="${esc(v)}">${esc(l)}${n!=null?` <span class="note">${n}</span>`:""}</button>`;
+ return pagehead("Entscheidungen","Alle D-Nummern aus docs/DECISIONS.md, durchsuchbar. Ersetzte Entscheidungen sind markiert.",`<a class="btn" href="${ghUrl("/blob/main/docs/DECISIONS.md")}" target="_blank" rel="noopener">Datei auf GitHub</a>`)+`
+ <section class="panel"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="decq" type="search" placeholder="Suchen, z. B. Budget, Zonen, D-099" value="${esc(ui.decq||"")}" style="flex:1;min-width:220px">
+  ${chip("all","Alle",all.length)}${chip("new","Neu seit letztem Besuch",nNew)}${chip("old","Ersetzt",nOld)}${chip("V","Vorschläge",nV)}
+  ${authors.length>1?`<select id="decby"><option value="">von allen</option>${authors.map(a=>`<option value="by:${esc(a)}" ${f==="by:"+a?"selected":""}>${esc(a)}</option>`).join("")}</select>`:""}</div>
+  <div class="rows" id="declist" style="margin-top:10px">${list.map(d=>{const rb=repBy[d.id];const s=(d.id+" "+d.date+" "+d.text+" "+d.why+" "+d.by).toLowerCase();
+   return `<div class="decrow small" data-s="${esc(s)}" ${rb?'style="opacity:.6"':""}><div class="row"><b>${esc(d.id)}</b><span class="note">${esc(d.date)}</span>${isNew(d)?`<span class="chip good">neu</span>`:""}${rb?`<span class="chip mixed">ersetzt durch ${esc(rb)}</span>`:""}${(d.replaces||[]).length?`<span class="note">ersetzt ${esc(d.replaces.join(", "))}</span>`:""}<span class="sp"></span><span class="note">${esc(d.by||"")}</span></div>
+    <div>${mdInline(d.text)}</div>${d.why?`<div class="note">Warum: ${mdInline(d.why)}</div>`:""}</div>`}).join("")||`<div class="empty">${useRemote()?(all.length?"Nichts gefunden.":"wird geladen …"):"Mit Token sichtbar."}</div>`}</div>
+  <div class="note" id="decnone" style="display:none">Nichts gefunden.</div></section>`}
+function decFilter(q){ui.decq=q;const w=q.toLowerCase().split(/\s+/).filter(Boolean);let n=0;
+ for(const r of document.querySelectorAll("#declist .decrow")){const ok=w.every(x=>r.dataset.s.includes(x));r.style.display=ok?"":"none";if(ok)n++}
+ const e=$("#decnone");if(e)e.style.display=n?"none":""}
+
+// ================= Tab: Geld (2.9) =================
+const monthsLeft=to=>{if(!to)return 0;const a=new Date(todayISO()+"T12:00:00"),b=new Date(to+"T12:00:00");return Math.max(0,(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth())};
+function moneyStats(){const ex=data.expenses||[];const sum=ex.reduce((n,e)=>n+(+e.amt||0),0);const budget=+data.meta.budget||0;
+ const rec=ex.filter(e=>e.rec&&!e.recEnd);const lastRec={};for(const e of rec){const k=e.t.toLowerCase();if(!lastRec[k]||e.d>lastRec[k].d)lastRec[k]=e}
+ const perMonth=Object.values(lastRec).reduce((n,e)=>n+(+e.amt||0),0);const ml=monthsLeft(relInfo().rel);const fc=sum+perMonth*ml;
+ return{ex,sum,budget,perMonth,ml,fc,share:budget?sum/budget:0,fcShare:budget?fc/budget:0,subs:Object.values(lastRec)}}
+function tabMoney(){
+ const m=moneyStats();const ex=m.ex.slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));const byP={};for(const e of ex)byP[e.by||""]=(byP[e.by||""]||0)+(+e.amt||0);
+ const byM={};for(const e of ex){const k=(e.d||"").slice(0,7);byM[k]=(byM[k]||0)+(+e.amt||0)}const months=Object.keys(byM).filter(Boolean).sort();const mmx=Math.max(1,...Object.values(byM));
+ const exF=ui.expCat?ex.filter(e=>expCat(e)===ui.expCat):ex;const warn=m.budget&&m.share>=.8;
+ return pagehead("Geld","Ausgaben gegen das Gesamtbudget. Abos als „monatlich“ markieren, dann rechnet der Tracker bis zum Release hoch.",`<button class="btn ro-hide" data-act="editBudget">Budget</button><button class="btn pri ro-hide" data-act="addExpense">Ausgabe eintragen</button>`)+`
+ ${warn?`<div class="panel" style="border-color:var(--alm);margin-bottom:16px"><b class="bad-c">${Math.round(m.share*100)} % des Budgets sind ausgegeben.</b> Neue Ausgaben nur nach Absprache.</div>`:""}
+ <section class="kpis">
+  <div class="kpi"><div class="l">Ausgegeben</div><div class="v">${eur(m.sum)}</div><div class="s">${m.budget?Math.round(m.share*100)+" % von "+eur(m.budget):"kein Budget eingetragen"}</div></div>
+  <div class="kpi"><div class="l">Übrig</div><div class="v ${m.budget&&m.sum>m.budget?"bad-c":""}">${m.budget?eur(m.budget-m.sum):"–"}</div><div class="s">${m.budget?`<div class="bar"><i style="width:${Math.min(100,m.share*100)}%;background:${m.share>=.8?"var(--alm)":"var(--loden)"}"></i></div>`:""}</div></div>
+  <div class="kpi"><div class="l">Abos pro Monat</div><div class="v">${eur(m.perMonth)}</div><div class="s">${m.subs.length} laufend</div></div>
+  <div class="kpi"><div class="l">Hochrechnung bis Release</div><div class="v ${m.fcShare>1?"bad-c":""}">${eur(m.fc)}</div><div class="s">${m.ml} Monate Abos dazu${m.budget?", "+Math.round(m.fcShare*100)+" % vom Budget":""}</div></div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Je Monat</h2>${months.length?months.map(k=>`<div class="load"><span>${esc(k.slice(5)+"/"+k.slice(2,4))}</span><div class="bar"><i style="width:${byM[k]/mmx*100}%;background:var(--loden)"></i></div><span class="pv">${eur(byM[k])}</span></div>`).join(""):`<div class="empty">keine Ausgaben</div>`}
+   ${Object.keys(byP).length?`<div class="note" style="margin-top:8px">Bezahlt von: ${Object.entries(byP).map(([k,v])=>esc(personName(k))+" "+eur(v)).join(", ")}</div>`:""}</div>
+  <div class="panel"><h2>Laufende Abos</h2>${m.subs.length?`<div class="rows">${m.subs.map(e=>`<div class="row small"><span class="tt" style="font-weight:400">${esc(e.t)}</span><span class="num">${eur(e.amt)} / Monat</span><button class="btn sm ghost ro-hide" data-act="endRec" data-id="${e.id}">gekündigt</button></div>`).join("")}</div>`:`<div class="empty">Keine Ausgabe als „monatlich“ markiert.</div>`}</div>
+ </section>
+ ${ex.length?expOverview(ex,m.sum):""}
+ <section class="panel" style="margin-top:16px"><div class="ph"><h2>Alle Ausgaben</h2><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addExpense">Ausgabe eintragen</button></div>
+  ${ui.expCat?`<div class="note" style="margin-top:6px">Nur Kategorie <b>${esc(catName(ui.expCat))}</b> <button class="btn sm ghost" data-act="expCat" data-v="">alle zeigen</button></div>`:""}
+  ${ex.length?`<table class="t" style="margin-top:6px"><thead><tr><th>Datum</th><th>Wofür</th><th>Kategorie</th><th>Betrag</th><th>Bezahlt von</th><th></th></tr></thead><tbody>${exF.map(e=>`<tr><td>${esc(fmtDY(e.d))}</td><td>${esc(e.t)}${e.rec?` <span class="chip mixed">${e.recEnd?"Abo beendet":"monatlich"}</span>`:""}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</td><td>${esc(catName(expCat(e)))}${e.cat?"":` <span class="note">(geschätzt)</span>`}</td><td class="num">${eur(e.amt)}</td><td>${esc(personName(e.by||""))}</td><td class="ro-hide"><button class="btn sm ghost" data-act="editExpense" data-id="${e.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${e.id}" aria-label="Ausgabe löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Ausgaben.</div>`}</section>`}
 
 // ================= Tab: Team =================
 function tabTeam(){
@@ -1308,19 +1397,14 @@ function tabRoom(){
    <div class="ph"><h3 style="margin:6px 0">Themen</h3><span class="sp"></span><button class="btn sm pri ro-hide" data-act="addAgenda">Thema hinzufügen</button></div>
    <div class="rows">${ag.map(a=>`<div class="row small"><label class="row" style="flex:1"><input type="checkbox" data-agenda="${a.id}" ${a.done?"checked":""} ${VIEW_ONLY?"disabled":""}><span style="${a.done?"text-decoration:line-through;color:var(--mute)":""}">${esc(a.t)}</span></label><span class="note">${esc(a.by||"")}</span><button class="btn sm ghost ro-hide" data-act="editAgenda" data-id="${a.id}">ändern</button><button class="btn sm ghost ro-hide" data-act="delItem" data-id="${a.id}" aria-label="Thema löschen">✕</button></div>`).join("")||`<div class="empty">Noch keine Themen. Alles, was ihr beim nächsten Treffen klären wollt, hier sammeln.</div>`}</div>
    ${ag.some(a=>a.done)?`<div class="acts"><button class="btn sm ro-hide" data-act="clearAgenda">Erledigte Themen entfernen</button></div>`:""}</div>
-  <div class="panel"><div class="ph"><h2>Entscheidungen</h2><span class="note">aus docs/DECISIONS.md</span><span class="sp"></span><a class="small" href="${ghUrl("/blob/main/docs/DECISIONS.md")}" target="_blank" rel="noopener">alle</a></div>
-   ${dec.length?`<div class="rows" style="max-height:440px;overflow:auto">${dD.map(d=>`<div class="small"><b>${esc(d.id)}</b> <span class="note">${esc(d.date)}</span> ${mdInline(d.text.length>220?d.text.slice(0,219)+"…":d.text)}</div>`).join("")}</div>
-   ${dV.length?`<h3>Offene Vorschläge (${dV.length})</h3><div class="rows" style="max-height:300px;overflow:auto">${dV.map(d=>`<div class="small"><b>${esc(d.id)}</b> ${mdInline(d.text.length>200?d.text.slice(0,199)+"…":d.text)}</div>`).join("")}</div>`:""}`:`<div class="empty">${useRemote()?"wird geladen …":"Mit Token sichtbar."}</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Entscheidungen</h2><span class="sp"></span><a class="small" href="#dec" data-go="dec">alle durchsuchen</a></div>
+   ${dD.length?`<div class="rows">${dD.slice(0,5).map(d=>`<div class="small"><b>${esc(d.id)}</b> <span class="note">${esc(d.date)}</span> ${mdInline(d.text.length>160?d.text.slice(0,159)+"…":d.text)}</div>`).join("")}</div>`:`<div class="empty">${useRemote()?"wird geladen …":"Mit Token sichtbar."}</div>`}</div>
  </section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><div class="ph"><h2>Ausgaben</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editBudget">Budget</button><button class="btn sm pri ro-hide" data-act="addExpense">Ausgabe eintragen</button></div>
-   <div class="row" style="gap:18px;margin-bottom:8px"><div><div class="note">bisher</div><div class="num" style="font-size:26px;font-weight:800">${eur(sum)}</div></div>${budget?`<div><div class="note">Budget</div><div class="num" style="font-size:26px;font-weight:800">${eur(budget)}</div></div><div style="flex:1;min-width:140px"><div class="bar"><i style="width:${Math.min(100,sum/budget*100)}%;background:${sum>budget?"var(--alm)":"var(--loden)"}"></i></div><div class="note">${sum>budget?"über Budget":"noch "+eur(budget-sum)}</div></div>`:`<div class="note">Kein Budget eingetragen.</div>`}</div>
-   ${Object.keys(byP).length?`<div class="note">Bezahlt von: ${Object.entries(byP).map(([k,v])=>esc(personName(k))+" "+eur(v)).join(", ")}</div>`:""}
-   ${ex.length?`${ui.expCat?`<div class="note" style="margin-top:6px">Nur Kategorie <b>${esc(catName(ui.expCat))}</b> <button class="btn sm ghost" data-act="expCat" data-v="">alle zeigen</button></div>`:""}<table class="t" style="margin-top:6px"><thead><tr><th>Datum</th><th>Wofür</th><th>Kategorie</th><th>Betrag</th><th>Bezahlt von</th><th></th></tr></thead><tbody>${exF.map(e=>`<tr><td>${esc(fmtDY(e.d))}</td><td>${esc(e.t)}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</td><td>${esc(catName(expCat(e)))}${e.cat?"":` <span class="note">(geschätzt)</span>`}</td><td class="num">${eur(e.amt)}</td><td>${esc(personName(e.by))}</td><td class="ro-hide" style="white-space:nowrap"><button class="btn sm ghost" data-act="editExpense" data-id="${e.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${e.id}" aria-label="Ausgabe löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Ausgaben. Zum Beispiel Steam-Direct-Gebühr, Meshy, Musiklizenz.</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Geld</h2><span class="sp"></span><a class="small" href="#money" data-go="money">zum Reiter Geld</a></div><div class="note">${(()=>{const m=moneyStats();return eur(m.sum)+(m.budget?" von "+eur(m.budget)+" ausgegeben ("+Math.round(m.share*100)+" %)":" ausgegeben")})()}</div></div>
   <div class="panel"><div class="ph"><h2>Links</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="addLink">Link hinzufügen</button></div>
    <div class="rows">${defLinks.map(([t,u])=>`<div class="small"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></div>`).join("")}${links.map(l=>`<div class="row small"><a href="${esc(/^https?:\/\//.test(l.url)?l.url:"#")}" target="_blank" rel="noopener" style="flex:1">${esc(l.t)}</a><button class="btn sm ghost ro-hide" data-act="editLink" data-id="${l.id}">ändern</button><button class="btn sm ghost ro-hide" data-act="delItem" data-id="${l.id}" aria-label="Link löschen">✕</button></div>`).join("")}</div></div>
  </section>
- ${ex.length?expOverview(ex,sum):""}
  <section class="grid g2" style="margin-top:16px">
   <div class="panel"><h2>Änderungsverlauf</h2><div class="rows" style="max-height:360px;overflow:auto">${(data.log||[]).slice(0,120).map(e=>`<div class="small"><span class="note">${esc(timeDE(e.at))}</span> <b>${esc(e.by)}</b>: ${esc(e.m)}</div>`).join("")}</div></div>
   <div class="panel"><div class="ph"><h2>Projekt, Daten und Hilfe</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editProject">Projekt ändern</button></div>
@@ -1389,6 +1473,8 @@ function migrationOps(spec,d){
  for(const a of sim.areas)if(!newIds.has(a.id)&&!a.tasks.length)ops.push({k:"del",id:a.id});
  for(const [k,f] of Object.entries(spec.people||{}))ops.push({k:"pset",p:k,f});
  for(const k of gone)ops.push({k:"pdel",p:k});
+ // Extra list entries (e.g. first grades), skipped when an entry with that id exists already.
+ for(const [coll,items] of Object.entries(spec.items||{}))if(TOP_COLLS.includes(coll)&&coll!=="areas")for(const it of items||[])if(it&&it.id&&!(d[coll]||[]).some(x=>x.id===it.id))ops.push({k:"add",coll,item:it});
  ops.push({k:"meta",f:Object.assign({},spec.meta||{},{migrations:{[spec.id]:todayISO()}})});
  return ops}
 async function runMigration(){
@@ -1498,6 +1584,7 @@ function boardAttention(add){
  if(oldQ.length)add("?","#b07d14",`${oldQ.length} Brett-Fragen seit über 2 Tagen offen`,oldQ.slice(0,4).map(q=>`${esc(nameOf(q.meta.von||"?"))} → ${esc(TL.splitNames(q.meta.an).map(nameOf).join(", "))}: ${esc(q.meta.thema||q.name)} (${qAge(q)} T)`).join("<br>")+` <a href="#board">Brett</a>`);
  if(board.overlaps.length)add("⇄","var(--alm)",`${board.overlaps.length} Überschneidungen auf dem Brett`,board.overlaps.slice(0,3).map(o=>`${esc(o.a)} ↔ ${esc(o.b)}`).join("<br>")+` <a href="#board">Brett</a>`);
  const oldC=board.cards.filter(c=>cardAge(c)>3);if(oldC.length)add("…","#6f7d7a",`${oldC.length} Brett-Karten seit über 3 Tagen nicht aktualisiert`,oldC.slice(0,4).map(c=>`${esc(nameOf(c.meta.wer||"?"))}: ${esc(c.meta.thread||c.name)} (Stand ${fmtD(c.meta.stand)})`).join("<br>"));
+ const mo=moneyStats();if(mo.budget&&mo.share>=.8)add("€","var(--alm)",`${Math.round(mo.share*100)} % des Budgets ausgegeben`,`${eur(mo.sum)} von ${eur(mo.budget)}. <a href="#money">Geld</a>`);
  const oldP=(live.prs||[]).filter(p=>p.created&&-daysTo(p.created.slice(0,10))>3);if(oldP.length)add("PR","#6f7d7a",`${oldP.length} PRs seit über 3 Tagen offen`,oldP.slice(0,4).map(p=>`${prLink(p)} ${esc(p.title)} (${esc(personName(ghPerson(p.user))||p.user)})`).join("<br>"))}
 // GitHub figures with the change against 7 days ago, computed from the issue list (exact for every day).
 function ghKpis(){const t=todayISO(),f=TL.addDays(t,-7);const days=TL.ghDaily(live.issues||{},f,t);if(!days.length)return null;
@@ -1520,13 +1607,15 @@ function render(){
  const tab=TABS.some(t=>t[0]===ui.tab)?ui.tab:"start";
  const att=attention().length,act=[...eachSub(data)].filter(x=>x.s.o===me()&&isActive(x.s)).length;
  const badge={start:att?`<span class="cnt ${attention().some(x=>x.col==="var(--alm)")?"bad":""}">${att}</span>`:"",mine:act?`<span class="cnt">${act}</span>`:"",github:(live.prs||[]).length?`<span class="cnt">${live.prs.length}</span>`:"",board:questionsFor(me()).length?`<span class="cnt">${questionsFor(me()).length}</span>`:"",ideas:(data.ideas||[]).filter(i=>(i.st||"new")==="new").length?`<span class="cnt">${data.ideas.filter(i=>(i.st||"new")==="new").length}</span>`:""};
+ const nDec=decSeenPrev?decisions.filter(d=>d.id.startsWith("D-")&&dnum(d.id)>decSeenPrev).length:0;if(nDec&&tab!=="dec")badge.dec=`<span class="cnt">${nDec}</span>`;
+ const ms_=moneyStats();if(ms_.budget&&ms_.share>=.8)badge.money=`<span class="cnt bad">!</span>`;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${l}${badge[k]||""}</a>`).join("");
  $("#hTitle").textContent=data.meta.title||"Projekt-Tracker";document.title=(data.meta.title?data.meta.title+" – ":"")+"Projekt-Tracker";
  $("#hSub").textContent=(data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker")+(live.at?" · GitHub abgeglichen "+ago(new Date(live.at).toISOString()):"");
  const sel=$("#meSel"),known=people().some(p=>p.k&&p.k===cfg.user);sel.innerHTML=(known?"":`<option value="" selected>– wählen –</option>`)+people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
  const who=$("#who");if(who)who.innerHTML=!known&&remoteOK&&people().some(p=>p.k)?`<div class="banner"><b>Wer bist du?</b> Bitte oben bei „Ich bin“ deinen Namen wählen, damit Änderungen mit deinem Namen gespeichert werden.</div>`:"";
- const fn={start:tabStart,mine:tabMine,tasks:tabTasks,board:tabBoard,game:tabGame,plan:tabPlan,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
- $("#view").innerHTML=fn();
+ const fn={start:tabStart,mine:tabMine,tasks:tabTasks,board:tabBoard,game:tabGame,plan:tabPlan,dec:tabDec,money:tabMoney,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
+ $("#view").innerHTML=fn();if(tab==="dec"&&ui.decq)decFilter(ui.decq);
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
  const imp=$("#fImport");if(imp)imp.onchange=importJSON;
  hydrateImgs();
@@ -1585,13 +1674,16 @@ async function addPerson(){
 async function askBuild(title,n){
  const d=$("#dAsk");d.classList.add("wide");
  const r=await ask(title,[{label:"Datum",type:"date",value:n.d||todayISO(),required:true},{label:"Build (Commit oder Name)",value:n.ref||""},{label:"Wer hat gespielt",value:n.who||""},{label:"Anzahl Spieler",value:n.players||""},{label:"Dauer (z. B. 45 min)",value:n.dur||""},{label:"Gesamteindruck",options:[["gut","gut"],["gemischt","gemischt"],["schlecht","schlecht"]],value:n.r||"gemischt"},
+  {wide:true,area:true,rows:2,label:"Eindruck nach 10 Minuten",ph:"Verstehe ich, was zu tun ist? Macht es Spaß?",value:n.q10||""},
+  {wide:true,area:true,rows:2,label:"Eindruck nach 30 Minuten",value:n.q30||""},
+  {wide:true,area:true,rows:2,label:"Eindruck nach 60 Minuten",value:n.q60||""},
   {wide:true,area:true,rows:5,label:"Was lief gut?",ph:"z. B. Scheren fühlt sich gut an, Koop-Moment am Seil …",value:n.good||""},
   {wide:true,area:true,rows:7,label:"Probleme und Bugs",ph:"Je Zeile ein Befund, möglichst mit Ort und wie man ihn auslöst.\n- Absturz beim Laden des Spielstands nach …\n- Musik fehlt im Dorf",value:n.bad||""},
   {wide:true,area:true,rows:5,label:"Ideen und nächste Schritte",value:n.ideas||""},
   {wide:true,files:true,label:"Anhänge (Screenshots, PDF, Word …)",enabled:filesOn(),existing:n.files||[]},
   ...(n.notes?[{wide:true,area:true,rows:4,label:"Notizen (alt)",value:n.notes}]:[])],"Speichern");
  d.classList.remove("wide");if(!r)return null;
- const o={d:r[0],ref:r[1],who:r[2],players:r[3],dur:r[4],r:r[5],good:r[6],bad:r[7],ideas:r[8]};o._files=r[9];if(n.notes!==undefined&&r.length>10)o.notes=r[10];return o}
+ const o={d:r[0],ref:r[1],who:r[2],players:r[3],dur:r[4],r:r[5],q10:r[6],q30:r[7],q60:r[8],good:r[9],bad:r[10],ideas:r[11]};o._files=r[12];if(n.notes!==undefined&&r.length>13)o.notes=r[13];return o}
 // Uploads new attachments, drops removed ones; returns the final list for the report.
 async function settleFiles(r,old){
  const st=r._files;delete r._files;const prev=old||[];if(!st)return prev;
@@ -1615,6 +1707,7 @@ document.addEventListener("click",async e=>{
  const gs=e.target.closest("[data-goto-sub]");if(gs&&!e.target.closest("[data-act]")){gotoSub(gs.dataset.gotoSub);return}
  const ga=e.target.closest("[data-goto-area]");if(ga){ui.open[ga.dataset.gotoArea]=true;setTab("tasks",{area:ga.dataset.gotoArea});return}
  const go=e.target.closest("[data-go]");if(go&&!e.target.closest("[data-act]")){e.preventDefault();let f=null;try{f=go.dataset.f?JSON.parse(go.dataset.f):null}catch(x){}if(go.dataset.go==="tasks"&&!f)f={};setTab(go.dataset.go,f);return}
+ const df=e.target.closest("[data-decf]");if(df){ui.decF=df.dataset.decf;saveUI();render();decFilter(ui.decq||"");return}
  const ia=e.target.closest("[data-igarea]");if(ia){setTab("tasks",{area:ia.dataset.igarea,ig:"notok"});return}
  const ifl=e.target.closest("[data-igfilter]");if(ifl){setTab("tasks",{prio:"M",ig:ifl.dataset.igfilter});return}
  const b=e.target.closest("[data-act]");
@@ -1657,8 +1750,8 @@ document.addEventListener("click",async e=>{
   case"addPerson":addPerson();break;
   case"editProject":{const r=await ask("Projekt",[{label:"Projektname",value:data.meta.title||"",required:true},{label:"Release-Datum",type:"date",value:data.meta.release||"",required:true},{label:"Budget gesamt in € (leer = keins)",im:"decimal",value:data.meta.budget||""}],"Speichern");if(!r)return;
    const bud=r[2]?Math.round(parseEur(r[2])||0):0;commit({k:"meta",f:{title:r[0],release:/^\d{4}-\d{2}-\d{2}$/.test(r[1])?r[1]:data.meta.release,budget:bud}},`Projekt: ${r[0]}, Release ${fmtDY(r[1])}`);break}
-  case"editExpense":editItem(id,"Ausgabe ändern",n=>[{label:"Wofür",value:n.t,required:true},{label:"Betrag in €",im:"decimal",value:String(n.amt).replace(".",","),required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:n.by},{label:"Datum",type:"date",value:n.d||""},{label:"Kategorie",options:EXP_CATS,value:expCat(n)},{label:"Notiz",value:n.note||""}],
-   r=>{const amt=parseEur(r[1]);return amt>0?{t:r[0],amt,by:r[2],d:r[3],cat:r[4],note:r[5]}:null},n=>`Ausgabe geändert: ${n.t} ${eur(n.amt)}`);break;
+  case"editExpense":editItem(id,"Ausgabe ändern",n=>[{label:"Wofür",value:n.t,required:true},{label:"Betrag in €",im:"decimal",value:String(n.amt).replace(".",","),required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:n.by},{label:"Datum",type:"date",value:n.d||""},{label:"Kategorie",options:EXP_CATS,value:expCat(n)},{label:"Notiz",value:n.note||""},{label:"Wiederkehrend",options:[["","einmalig"],["m","monatlich (Abo)"]],value:n.rec||""}],
+   r=>{const amt=parseEur(r[1]);return amt>0?{t:r[0],amt,by:r[2],d:r[3],cat:r[4],note:r[5],rec:r[6]||""}:null},n=>`Ausgabe geändert: ${n.t} ${eur(n.amt)}`);break;
   case"editBuild":{const f=findNode(data,id);if(!f)return;const r=await askBuild("Playtest-Bericht ändern",f.node);if(!r)return;r.files=await settleFiles(r,f.node.files);const ch={};for(const [k,v] of Object.entries(r))if(k==="files"?JSON.stringify(f.node.files||[])!==JSON.stringify(v):(f.node[k]??"")!==v)ch[k]=v;
    if(Object.keys(ch).length)commit({k:"set",id,f:ch},`Playtest ${fmtD(r.d)} geändert`);break}
   case"taskFromBuild":{const f=findNode(data,id);if(!f)return;const b2=f.node;const r=await ask("Aufgabe aus Playtest "+fmtD(b2.d),[{label:"Titel der Aufgabe",required:true},{label:"Gehört zu (Gewerk / Bereich)",options:data.areas.flatMap(a=>a.tasks.map(t=>[t.id,a.t+" / "+t.t]))},{label:"Priorität",options:Object.entries(PRIO),value:"M"},{label:"Person",options:people().map(p=>[p.k,p.n]),value:""},{label:"Release-Blocker",options:[["0","nein"],["1","ja"]],value:"0"},{label:"Beschreibung",area:true,rows:4,value:""}],"Aufgabe anlegen");if(!r||!r[0])return;
@@ -1666,6 +1759,14 @@ document.addEventListener("click",async e=>{
    commit({k:"add",parent:r[1],coll:"subs",item},"neu aus Playtest: "+r[0]);break}
   case"editAgenda":editItem(id,"Thema ändern",n=>[{label:"Thema",value:n.t,required:true}],r=>r[0]?{t:r[0]}:null,n=>`Thema geändert: ${n.t}`);break;
   case"editLink":editItem(id,"Link ändern",n=>[{label:"Titel",value:n.t,required:true},{label:"Adresse (https://…)",value:n.url,required:true}],r=>/^https?:\/\//.test(r[1])?{t:r[0],url:r[1]}:null,n=>`Link geändert: ${n.t}`);break;
+  case"addGrade":case"editGrade":{const old=id&&findNode(data,id);const n=old?old.node:{d:todayISO(),src:"",g:((data.grades||[]).slice(-1)[0]||{g:[]}).g.map(x=>({a:x.a,v:"",m:x.m}))};
+   const txt=(n.g||[]).map(x=>`${x.a}: ${x.v}/${x.m}`).join("\n");
+   const r=await ask(old?"Noten ändern":"Noten eintragen",[{label:"Datum",type:"date",value:n.d,required:true},{label:"Quelle (z. B. Bericht, Playtest)",value:n.src||""},{wide:true,area:true,rows:10,label:"Noten, je Zeile „Bereich: Punkte/Maximum“",ph:"Technik: 8/8\nKoop: 5/7",value:txt}],"Speichern");if(!r)return;
+   const g=r[2].split(/\n/).map(l=>/^(.+?):\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+)/.exec(l.trim())).filter(Boolean).map(m=>({a:m[1].trim(),v:+m[2].replace(",","."),m:+m[3]}));if(!g.length)return toast("Keine Note erkannt. Format: Bereich: 3/5");
+   if(old)commit({k:"set",id,f:{d:r[0],src:r[1],g}},`Noten ${fmtD(r[0])} geändert`);else commit({k:"add",coll:"grades",item:{id:uid(),d:r[0],src:r[1],g}},`Noten ${fmtD(r[0])} eingetragen`);break}
+  case"addFps":{const r=await ask("FPS-Messung",[{label:"Datum",type:"date",value:todayISO(),required:true},{label:"Gerät (z. B. Laptop, Steam Deck)",required:true},{label:"Szene (z. B. Dorf, auf dem Schaf, 4 Spieler)",required:true},{label:"FPS (Durchschnitt, gern mit Tiefstwert)",required:true}],"Eintragen");if(!r)return;
+   commit({k:"add",coll:"fps",item:{id:uid(),d:r[0],dev:r[1],scene:r[2],fps:r[3],by:me()}},`FPS: ${r[1]}, ${r[2]}: ${r[3]}`);break}
+  case"endRec":{const f=findNode(data,id);if(!f)return;commit({k:"set",id,f:{recEnd:todayISO()}},`Abo beendet: ${f.node.t}`);break}
   case"addMs":{const r=await ask("Neuer Meilenstein",[{label:"Titel",required:true},{label:"Datum",type:"date",value:todayISO(),required:true}]);if(!r||!r[0]||!/^\d{4}-\d{2}-\d{2}$/.test(r[1]))return;commit({k:"add",coll:"milestones",item:{id:uid(),t:r[0],d:r[1],done:false}},"Meilenstein: "+r[0]);break}
   case"editMs":{const r=await ask("Meilenstein ändern",[{label:"Titel",value:s.t,required:true},{label:"Datum",type:"date",value:s.d,required:true},{label:"Löschen?",options:[["0","nein"],["1","ja, löschen"]],value:"0"}],"Speichern");if(!r)return;
    if(r[2]==="1"){commit({k:"del",id},"Meilenstein gelöscht: "+s.t);break}if(r[0]!==s.t||r[1]!==s.d)commit({k:"set",id,f:{t:r[0],d:r[1]}},"Meilenstein geändert: "+r[0]);break}
@@ -1675,12 +1776,12 @@ document.addEventListener("click",async e=>{
    commit({k:"meta",f:{igCheck:{at:todayISO(),by:meN,sha:r[1],ref:"Build "+r[1],how:r[2]}}},"Ingame-Prüfung gegen Build "+r[1]);break}
   case"addBuild":{const art=latestBuild();const r=await askBuild("Playtest-Bericht",{d:todayISO(),ref:art?art.sha:"",who:meN,r:"gemischt"});if(!r)return;r.files=await settleFiles(r,[]);
    commit({k:"add",coll:"builds",item:Object.assign({id:uid(),by:meN},r)},"Playtest "+fmtD(r.d)+" ("+r.r+")");break}
-  case"delItem":{const lbl=f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="ideas"?"Idee":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?"+((s.files||[]).length?" Die "+s.files.length+" Anhänge werden dabei ebenfalls gelöscht.":""),"Löschen")){(s.files||[]).forEach(x=>dropFile(x.p));commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""))}break}
+  case"delItem":{const lbl=f.kind==="fps"?"Messung":f.kind==="grades"?"Noten":f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="ideas"?"Idee":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?"+((s.files||[]).length?" Die "+s.files.length+" Anhänge werden dabei ebenfalls gelöscht.":""),"Löschen")){(s.files||[]).forEach(x=>dropFile(x.p));commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""))}break}
   case"editMeeting":{const m=data.meta.meeting||{};const r=await ask("Nächstes Treffen",[{label:"Datum",type:"date",value:m.d||""},{label:"Uhrzeit",value:m.time||""},{label:"Wo (Ort oder Link)",value:m.where||""}],"Speichern");if(!r)return;commit({k:"meta",f:{meeting:{d:r[0],time:r[1],where:r[2]}}},"Treffen: "+(r[0]?fmtDY(r[0]):"kein Termin"));break}
   case"addAgenda":{const r=await ask("Thema fürs Treffen",[{label:"Thema",required:true}],"Hinzufügen");if(!r||!r[0])return;commit({k:"add",coll:"agenda",item:{id:uid(),t:r[0],by:meN,at:new Date().toISOString(),done:false}},"Thema: "+r[0]);break}
   case"clearAgenda":{const done=(data.agenda||[]).filter(a=>a.done);if(done.length&&await confirmBox(done.length+" erledigte Themen entfernen?","Entfernen"))commit(done.map(a=>({k:"del",id:a.id})),done.length+" erledigte Themen entfernt");break}
-  case"addExpense":{const r=await ask("Ausgabe eintragen",[{label:"Wofür",required:true},{label:"Betrag in € (z. B. 92,50)",im:"decimal",required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:me()},{label:"Datum",type:"date",value:todayISO()},{label:"Kategorie",options:[["","automatisch nach „Wofür“"],...EXP_CATS],value:""},{label:"Notiz",value:""}],"Eintragen");if(!r)return;
-   const amt=parseEur(r[1]);if(!(amt>0))return;const cat=r[4]||expCat({t:r[0],note:r[5]});commit({k:"add",coll:"expenses",item:{id:uid(),t:r[0],amt,by:r[2],d:r[3],cat,note:r[5]}},`Ausgabe: ${r[0]} ${eur(amt)} (${catName(cat)})`);break}
+  case"addExpense":{const r=await ask("Ausgabe eintragen",[{label:"Wofür",required:true},{label:"Betrag in € (z. B. 92,50)",im:"decimal",required:true},{label:"Bezahlt von",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:me()},{label:"Datum",type:"date",value:todayISO()},{label:"Kategorie",options:[["","automatisch nach „Wofür“"],...EXP_CATS],value:""},{label:"Notiz",value:""},{label:"Wiederkehrend",options:[["","einmalig"],["m","monatlich (Abo)"]],value:""}],"Eintragen");if(!r)return;
+   const amt=parseEur(r[1]);if(!(amt>0))return;const cat=r[4]||expCat({t:r[0],note:r[5]});commit({k:"add",coll:"expenses",item:Object.assign({id:uid(),t:r[0],amt,by:r[2],d:r[3],cat,note:r[5]},r[6]?{rec:r[6]}:{})},`Ausgabe: ${r[0]} ${eur(amt)} (${catName(cat)})`);break}
   case"expCat":ui.expCat=b.dataset.v||"";saveUI();render();break;
   case"addIdea":{const r=await ask("Idee eintragen",[{label:"Idee (kurz)",required:true},{label:"Beschreibung",area:true,rows:4,value:""},{label:"Gewerk",options:[["","– egal –"],...data.areas.map(a=>[a.id,a.t])],value:""}],"Eintragen");if(!r||!r[0])return;
    commit({k:"add",coll:"ideas",item:{id:uid(),t:r[0],d:r[1],area:r[2],by:me(),at:new Date().toISOString(),st:"new"}},"Idee: "+r[0]);break}
@@ -1700,6 +1801,9 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
  const el=e.target;
+ if(el.dataset.relblk!==undefined&&el.dataset.relblk){const k=el.dataset.relblk;commit({k:"meta",f:{relBlk:{[k]:el.checked?todayISO():""}}},"Release-Blocker "+(el.checked?"erledigt":"wieder offen"));return}
+ if(el.dataset.steam){const k=el.dataset.steam,l=(STEAM_STEPS.find(x=>x[0]===k)||[k,k])[1];commit({k:"meta",f:{steam:{[k]:el.checked?todayISO():""}}},"Steam: "+l+(el.checked?" erledigt":" wieder offen"));return}
+ if(el.id==="decby"){ui.decF=el.value||"all";saveUI();render();decFilter(ui.decq||"");return}
  if(el.dataset.prtopic){const n=el.dataset.prtopic,v=el.value,f=v&&findNode(data,v);commit({k:"meta",f:{prTopic:{[n]:v}}},"PR #"+n+(f?" → "+f.node.t:" ohne Thema"));return}
  if(el.classList.contains("flt")){F()[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;saveUI();render();return}
  if(el.dataset.agenda){const f=findNode(data,el.dataset.agenda);if(f)commit({k:"set",id:f.node.id,f:{done:el.checked}},"Thema "+(el.checked?"erledigt":"wieder offen")+": "+f.node.t);return}
@@ -1710,7 +1814,7 @@ document.addEventListener("change",e=>{
   if(!open.length)return;confirmBox(`${open.length} offene Teilaufgaben in „${f.node.t}“ an ${personName(k)} geben?`,"Zuweisen").then(y=>{if(y)commit(open.map(s=>({k:"set",id:s.id,f:{o:k,upd:stamp()}})),`${f.node.t}: ${open.length} Teilaufgaben → ${personName(k)}`)});return}
  if(el.dataset.areaLane){commit({k:"set",id:el.dataset.areaLane,f:{lane:el.value}},"Gewerk: Zuständigkeit geändert");return}
 });
-let qT=null;document.addEventListener("input",e=>{const el=e.target;if(el.classList.contains("flt")&&el.dataset.k==="q"){F().q=el.value;saveUI();clearTimeout(qT);qT=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('.flt[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},250)}});
+let qT=null;document.addEventListener("input",e=>{const el=e.target;if(el.id==="decq"){decFilter(el.value);return}if(el.classList.contains("flt")&&el.dataset.k==="q"){F().q=el.value;saveUI();clearTimeout(qT);qT=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('.flt[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},250)}});
 $("#dAsk").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();$("#dAsk").close("ok")}});
 document.addEventListener("focusout",()=>{if(deferRender)setTimeout(()=>{if(deferRender&&!isTyping())render()},0)});
 window.addEventListener("pagehide",markSeen);

@@ -73,7 +73,7 @@ const idea = () => (data.ideas || [])[0];
   await s.evaluate(() => { loadRemote(); }); await s.waitForTimeout(1500); await s.evaluate(() => setTab('ideas'));
   check(/Angenommen\s*1/.test(await s.innerText('#view')) && /zur Aufgabe/.test(await s.innerText('#view')), 'board shows it under "Angenommen" with a link to the task');
   // --- Expenses
-  await s.evaluate(() => setTab('room'));
+  await s.evaluate(() => setTab('money'));
   let room = await s.innerText('#view');
   check(/Ausgaben nach Kategorie/.test(room) && /KI-Dienste & Abos/.test(room) && /115,06/.test(room), 'old entries are guessed as KI-Dienste & Abos, total 115,06 €');
   check(/geschätzt/.test(room), 'guessed categories are marked');
@@ -102,6 +102,6 @@ const idea = () => (data.ideas || [])[0];
   const r = await s.evaluate(() => [expCat({t: 'x', cat: '__proto__'}), expCat({t: 'Meshy Credits', cat: 'neu'}), expCat({t: 'y', cat: 'audio'})]);
   check(r[0] === 'other' && r[1] === 'ki' && r[2] === 'audio', 'unknown category values fall back to the guess');
   // Every tab renders without errors.
-  for (const t of ['start', 'mine', 'tasks', 'game', 'plan', 'team', 'ideas', 'github', 'room']) await s.evaluate(t => setTab(t), t);
+  for (const t of ['start', 'mine', 'tasks', 'board', 'game', 'plan', 'dec', 'money', 'team', 'ideas', 'github', 'room']) await s.evaluate(t => setTab(t), t);
   await browser.close();
 })();

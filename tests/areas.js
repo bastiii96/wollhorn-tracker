@@ -20,7 +20,8 @@ const spec = {id: 'test-1', title: 'Test-Umbau',
     {id: 'nR', t: 'Release', lane: 'orga', owner: ''}],
   moveTasks: {tw: 'nS', tf: 'nK', tr: 'nR'}, renameTasks: {tw: 'Werkzeuge (neu)'}, moveSubs: {rope: 'nK-rope'},
   subs: {zone: {drop: true, p: 100, note: 'Verworfen: keine Zonen'}}, dropPeople: ['A'],
-  people: {S: {alias: ['sabi'], role: 'Werkzeuge'}, K: {alias: ['karli']}}, meta: {releaseOpen: true, releaseNote: 'offen'}};
+  people: {S: {alias: ['sabi'], role: 'Werkzeuge'}, K: {alias: ['karli']}}, meta: {releaseOpen: true, releaseNote: 'offen'},
+  items: {grades: [{id: 'g1', d: '2026-12-10', src: 'Bericht', g: [{a: 'Technik', v: 8, m: 8}]}], bogus: [{id: 'x'}]}};
 let sha = 's0', n = 0; const writes = [];
 const pr = (number, title, login, extra) => Object.assign({number, title, user: {login}, draft: false, created_at: '2026-12-10T10:00:00Z', updated_at: '2026-12-11T10:00:00Z',
   head: {ref: 'claude/x-' + number}, body: '', labels: []}, extra || {});
@@ -61,6 +62,7 @@ const blobs = {}; const shaOf = t => { const h = 'b' + Buffer.from(t).toString('
   const A = id => data.areas.find(a => a.id === id), T = id => data.areas.flatMap(a => a.tasks).find(t => t.id === id), Sb = id => data.areas.flatMap(a => a.tasks.flatMap(t => t.subs)).find(s => s.id === id);
   check(writes[0] === 'backup:2' && writes[1].includes('Umbau'), 'data is backed up (old version) before the rebuild is saved');
   check(data.areas.map(a => a.id).join() === 'nS,nK,nR', 'new areas created, old empty areas removed');
+  check((data.grades || []).length === 1 && data.grades[0].g[0].a === 'Technik' && !data.bogus, 'extra entries (first grades) come along, unknown lists are ignored');
   check(A('nS').tasks.map(t => t.t).join() === 'Werkzeuge (neu)' && A('nK').tasks.map(t => t.id).join() === 'nK-rope,tf', 'topics moved with their tasks and renamed');
   check(T('nK-rope').subs.map(s => s.id).join() === 'rope', 'single task moved into a new topic');
   check(A('nR').tasks.map(t => t.id).join() === 'tr,tx', 'topic the plan does not name follows to an area of the same lane');
