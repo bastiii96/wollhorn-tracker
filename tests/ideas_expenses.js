@@ -6,7 +6,7 @@ const path = require('path');
 const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
 
 let data = {schema: 3, meta: {title: 'T', release: '2027-02-04', created: '2026-12-01', issMark: 1, ghBackfill: '2026-12-01'},
-  people: [{k: 'J', n: 'Joshua', c: '#000'}, {k: 'S', n: 'Sebastian', c: '#111'}, {k: 'M', n: 'Matthias', c: '#333'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'J', n: 'Jonas', c: '#000'}, {k: 'S', n: 'Sabine', c: '#111'}, {k: 'M', n: 'Mara', c: '#333'}, {k: '', n: 'offen', c: '#222'}],
   areas: [{id: 'a1', t: 'Programmierung', lane: 'game', tasks: [{id: 't1', t: 'Werkzeuge', d: '', subs: []}]},
     {id: 'a2', t: 'Grafik', lane: 'studio', tasks: [{id: 't2', t: 'Figuren', d: '', subs: []}]}],
   milestones: [], history: [], log: [], builds: [], agenda: [], links: [],
@@ -89,7 +89,7 @@ const idea = () => (data.ideas || [])[0];
   room = await s.innerText('#view');
   const rows = await s.$$eval('table.t', ts => ts.map(t => t.innerText));
   const per = rows.find(t => /^Person/.test(t)) || '';
-  check(/Sebastian[^\n]*115,06/.test(per) && /Joshua[^\n]*92,50/.test(per) && /Matthias[^\n]*20,00/.test(per) && /Summe[^\n]*227,56/.test(per), 'who paid what: per person and total 227,56 €');
+  check(/Sabine[^\n]*115,06/.test(per) && /Jonas[^\n]*92,50/.test(per) && /Mara[^\n]*20,00/.test(per) && /Summe[^\n]*227,56/.test(per), 'who paid what: per person and total 227,56 €');
   const cat = rows.find(t => /^Kategorie\s+Betrag/.test(t)) || '';
   check(/KI-Dienste & Abos\s[\s\S]*115,06[\s\S]*51 %/.test(cat) && /Steam & Veröffentlichung[\s\S]*92,50/.test(cat), 'category overview with sum and share');
   await s.click('tr[data-v="steam"]'); await s.waitForTimeout(300);

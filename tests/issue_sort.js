@@ -8,7 +8,7 @@ const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
 
 const sub = (id, t, iss, extra) => Object.assign({id, t, p: 0, w: 1, o: 'A', prio: 'M', iss: iss || '', due: '', blk: false, note: ''}, extra || {});
 let data = {schema: 3, meta: {title: 'T', release: '2026-12-28', created: '2026-12-01', issMark: 20, ghBackfill: '2026-12-01'},
-  people: [{k: 'J', n: 'Joshua', c: '#000'}, {k: 'A', n: 'Game-Agent', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'J', n: 'Jonas', c: '#000'}, {k: 'A', n: 'Game-Agent', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
   areas: [
     {id: 'a1', t: 'Organisation', lane: 'orga', tasks: [{id: 'tp', t: 'Team und Planung', d: '', subs: [sub('o1', 'Rollen festlegen')]}]},
     {id: 'a3', t: 'Programmierung', lane: 'game', tasks: [
@@ -24,7 +24,7 @@ let data = {schema: 3, meta: {title: 'T', release: '2026-12-28', created: '2026-
       {id: 'gf', t: 'Fabrik', d: '', subs: [sub('g1', 'Maschinen-Modelle')]}]}],
   milestones: [], history: [], log: [], expenses: [], builds: [], agenda: [], links: []};
 let sha = 's0', n = 0;
-const I = (number, title, labels, body) => ({number, title, state: 'open', state_reason: null, labels: labels.map(name => ({name})), user: {login: 'bastiii96'}, assignees: [], body: body || '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T10:00:00Z'});
+const I = (number, title, labels, body) => ({number, title, state: 'open', state_reason: null, labels: labels.map(name => ({name})), user: {login: 'user-s'}, assignees: [], body: body || '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T10:00:00Z'});
 const issues = [
   I(5, 'Hauptmenü überarbeiten', ['lane:game']),
   I(10, 'Industrie: Färbekessel-Farbe im Spiel wählen', ['lane:game']),

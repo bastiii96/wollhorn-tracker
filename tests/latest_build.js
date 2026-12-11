@@ -8,7 +8,7 @@ const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
 
 const data = {schema: 3, meta: {title: 'T', release: '2027-02-04', created: '2026-12-01', issMark: 1, ghBackfill: '2026-12-01',
     igCheck: {at: '2026-12-04', by: 'Claude', sha: 'aaaaaaa'}},
-  people: [{k: 'S', n: 'Sebastian', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'S', n: 'Sabine', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
   areas: [{id: 'a1', t: 'Programmierung', lane: 'game', tasks: [{id: 't1', t: 'T', d: '', subs: [
     {id: 's1', t: 'Task', p: 0, w: 1, o: 'S', prio: 'M', iss: '', due: '', blk: false, note: ''}]}]}],
   milestones: [], history: [], log: [], expenses: [], builds: [], agenda: [], links: []};
@@ -16,10 +16,10 @@ const art = (id, name, branch, at, sha) => ({id, name, expired: false, created_a
   workflow_run: {id: id + 1000, head_branch: branch, head_sha: sha}});
 // 40 newer artifacts from thread branches, then the main builds (like the real repo on 06.12.2026).
 const noise = [];
-for (let k = 0; k < 40; k++) noise.push(art(k, k % 3 ? 'test-reports' : 'wollhorn-windows', 'claude/thread-' + k, '2026-12-06T16:' + String(59 - k).padStart(2, '0') + ':00Z', 'f' + k));
-const mainWin = art(900, 'wollhorn-windows', 'main', '2026-12-06T03:02:44Z', 'ad172c0aaaa');
-const mainLin = art(901, 'wollhorn-linux', 'main', '2026-12-06T03:02:40Z', 'ad172c0aaaa');
-const all = [...noise, mainWin, mainLin, art(902, 'wollhorn-windows', 'main', '2026-12-05T17:34:12Z', '5670a36aaaa')];
+for (let k = 0; k < 40; k++) noise.push(art(k, k % 3 ? 'test-reports' : 'game-windows', 'claude/thread-' + k, '2026-12-06T16:' + String(59 - k).padStart(2, '0') + ':00Z', 'f' + k));
+const mainWin = art(900, 'game-windows', 'main', '2026-12-06T03:02:44Z', 'ad172c0aaaa');
+const mainLin = art(901, 'game-linux', 'main', '2026-12-06T03:02:40Z', 'ad172c0aaaa');
+const all = [...noise, mainWin, mainLin, art(902, 'game-windows', 'main', '2026-12-05T17:34:12Z', '5670a36aaaa')];
 
 function check(cond, msg) { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; }
 

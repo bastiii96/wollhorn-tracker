@@ -11,13 +11,13 @@ const sub = (id, iss, p, extra) => Object.assign({id, t: 'Task ' + id, p, w: 1, 
 let data = {schema: 3, meta: {title: 'T', release: '2027-02-04', created: '2026-12-01', issMark: 9, ghBackfill: '2026-12-01',
     // #1 and #2 were already closed when the tracker first saw them (like the 21 cases on 06.12.2026). #3 to #5 are open.
     ghSeen: {'1': 'c', '2': 'x', '3': 'o', '4': 'o', '5': 'o'}},
-  people: [{k: 'S', n: 'Sebastian', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'S', n: 'Sabine', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
   areas: [{id: 'a1', t: 'Programmierung', lane: 'game', tasks: [{id: 't1', t: 'T', d: '', subs: [
     sub('s1a', '1', 0), sub('s1b', '1', 40), sub('s2', '2', 75), sub('s3a', '3', 10), sub('s3b', '3', 60), sub('s4', '4', 30), sub('s5', '5', 100),
     sub('s6', '6', 0, {ghAck: 'c'})]}]}],
   milestones: [], history: [], log: [], expenses: [], builds: [], agenda: [], links: []};
 let sha = 's0', n = 0;
-const I = (number, state, reason) => ({number, title: 'Issue ' + number, state, state_reason: reason || null, labels: [], user: {login: 'bastiii96'}, assignees: [], body: '',
+const I = (number, state, reason) => ({number, title: 'Issue ' + number, state, state_reason: reason || null, labels: [], user: {login: 'user-s'}, assignees: [], body: '',
   updated_at: '2026-12-06T10:00:00Z', created_at: '2026-12-01T10:00:00Z'});
 let issues = [I(1, 'closed', 'completed'), I(2, 'closed', 'not_planned'), I(3, 'open'), I(4, 'open'), I(5, 'open'), I(6, 'closed', 'completed')];
 const S = id => data.areas[0].tasks[0].subs.find(s => s.id === id);

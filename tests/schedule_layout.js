@@ -12,7 +12,7 @@ const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - (
 const sun = new Date(mon.getTime() + 6 * 864e5), nextSun = new Date(mon.getTime() + 13 * 864e5);
 const sub = (id, t, due) => ({id, t, p: 0, w: 1, o: 'J', prio: 'M', iss: '', due, blk: false, note: ''});
 const data = {schema: 3, meta: {title: 'T', release: '2026-12-28', created: '2026-12-01', issMark: 1, ghBackfill: '2026-12-01'},
-  people: [{k: 'J', n: 'Joshua', c: '#c8862b'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'J', n: 'Jonas', c: '#c8862b'}, {k: '', n: 'offen', c: '#222'}],
   areas: [{id: 'a1', t: 'Orga', lane: 'orga', tasks: [{id: 't1', t: 'Team', d: '', subs: [
     sub('s1', 'Rollen und Aufgaben J/S/M festlegen', iso(sun)),
     sub('s2', 'Entscheidung: lizenziertes Paket oder Auftrag', iso(nextSun))]}]}],

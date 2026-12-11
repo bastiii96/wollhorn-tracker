@@ -8,18 +8,18 @@ const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
 
 const sub = {id: 's1', t: 'Task for #1', p: 40, w: 1, o: 'S', prio: 'M', iss: '1', due: '', blk: false, note: ''};
 let data = {schema: 3, meta: {title: 'T', release: '2026-12-28', created: '2026-12-01', issMark: 2, ghBackfill: '2026-12-01'},
-  people: [{k: 'J', n: 'Joshua', c: '#000'}, {k: 'S', n: 'Sebastian', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
+  people: [{k: 'J', n: 'Jonas', c: '#000'}, {k: 'S', n: 'Sabine', c: '#111'}, {k: '', n: 'offen', c: '#222'}],
   areas: [{id: 'a1', t: 'Programmierung', lane: 'game', tasks: [{id: 't1', t: 'T', d: '', subs: [sub,
     {id: 's2', t: 'Task for #2', p: 0, w: 1, o: '', prio: 'M', iss: '2', due: '', blk: false, note: ''},
     {id: 's6', t: 'Task for #6', p: 0, w: 1, o: 'S', prio: 'M', iss: '6', due: '', blk: false, note: ''}]}]}],
   milestones: [], history: [], log: [], expenses: [], builds: [], agenda: [], links: []};
 let sha = 's0', n = 0;
 const issues = [
-  {number: 1, title: 'Issue one', state: 'open', state_reason: null, labels: [], user: {login: 'bastiii96'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
-  {number: 6, title: 'Issue six', state: 'open', state_reason: null, labels: [], user: {login: 'bastiii96'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
-  {number: 2, title: 'Issue two', state: 'open', state_reason: null, labels: [], user: {login: 'bastiii96'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
+  {number: 1, title: 'Issue one', state: 'open', state_reason: null, labels: [], user: {login: 'user-s'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
+  {number: 6, title: 'Issue six', state: 'open', state_reason: null, labels: [], user: {login: 'user-s'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
+  {number: 2, title: 'Issue two', state: 'open', state_reason: null, labels: [], user: {login: 'user-s'}, assignees: [], body: '', updated_at: '2026-12-05T10:00:00Z', created_at: '2026-12-01T10:00:00Z'},
 ];
-let prs = [{number: 3, title: 'Work', body: 'Closes #2', draft: true, user: {login: 'bastiii96'}, head: {ref: 'game/2-work'}, labels: [], created_at: '2026-12-05T10:00:00Z', updated_at: '2026-12-05T10:00:00Z'}];
+let prs = [{number: 3, title: 'Work', body: 'Closes #2', draft: true, user: {login: 'user-s'}, head: {ref: 'game/2-work'}, labels: [], created_at: '2026-12-05T10:00:00Z', updated_at: '2026-12-05T10:00:00Z'}];
 
 async function tab(browser, who) {
   const ctx = await browser.newContext(); const pg = await ctx.newPage();
@@ -52,7 +52,7 @@ function check(cond, msg) { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   check(s('s2').st === 'doing', 'draft PR sets task #2 to doing');
   const now = () => new Date().toISOString();
   // GitHub moves on: issue 1 closed, PR 3 ready, new PR 7 for issue 6. Tab B sees it.
-  prs.push({number: 7, title: 'More', body: 'Closes #6', draft: true, user: {login: 'bastiii96'}, head: {ref: 'game/6-more'}, labels: [], created_at: now(), updated_at: now()});
+  prs.push({number: 7, title: 'More', body: 'Closes #6', draft: true, user: {login: 'user-s'}, head: {ref: 'game/6-more'}, labels: [], created_at: now(), updated_at: now()});
   Object.assign(issues[0], {state: 'closed', state_reason: 'completed', updated_at: '2026-12-05T12:00:00Z'});
   Object.assign(prs[0], {draft: false, updated_at: '2026-12-05T12:00:00Z'});
   await tab(browser, 'S');
@@ -69,7 +69,7 @@ function check(cond, msg) { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   await tab(browser, 'S');
   check(s('s6').st === '' && !s('s6').ghPr, 'closed PR 7 clears the state');
   await new Promise(r => setTimeout(r, 50));
-  prs.push({number: 7, title: 'More', body: 'Closes #6', draft: true, user: {login: 'bastiii96'}, head: {ref: 'game/6-more'}, labels: [], created_at: now(), updated_at: now()});
+  prs.push({number: 7, title: 'More', body: 'Closes #6', draft: true, user: {login: 'user-s'}, head: {ref: 'game/6-more'}, labels: [], created_at: now(), updated_at: now()});
   await tab(browser, 'J');
   check(s('s6').st === 'doing', 'reopened PR 7 sets the state again');
   await browser.close();

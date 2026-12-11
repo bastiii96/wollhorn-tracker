@@ -63,10 +63,10 @@ ok(b.questions.filter(q => q.open).length === 1 && L.splitNames(b.questions[0].m
 ok(L.patternsOverlap('game/a/**', 'game') && !L.patternsOverlap('game/a/**', 'game/b/x.gd') && L.patternsOverlap('game/**/*.gd', 'game/a'), 'board: pattern rules');
 
 // People
-const P = [{k: 'S', n: 'Sebastian'}, {k: 'M', n: 'Matthias'}, {k: 'J', n: 'Joshua', alias: ['jo']}];
-ok(L.personFor('basti', P).k === 'S' && L.personFor('matze', P).k === 'M' && L.personFor('jo', P).k === 'J', 'people: board short names and aliases');
+const P = [{k: 'S', n: 'Sabine'}, {k: 'M', n: 'Mara'}, {k: 'J', n: 'Jonas', alias: ['jo']}];
+ok(L.personFor('sabi', P).k === 'S' && L.personFor('marz', P).k === 'M' && L.personFor('jo', P).k === 'J', 'people: board short names and aliases');
 ok(L.personFor('zoe', P) === null, 'people: unknown name');
-ok(L.needsTarget('needs:matze', P).k === 'M' && L.needsTarget('bug', P) === null && L.needsTarget('needs:valve', P).n === 'valve', 'people: needs labels');
+ok(L.needsTarget('needs:mara', P).k === 'M' && L.needsTarget('bug', P) === null && L.needsTarget('needs:valve', P).n === 'valve', 'people: needs labels');
 const lg = L.inferLogins([['S', 'u-s'], ['S', 'u-s'], ['S', 'other'], ['J', 'u-j'], ['J', 'u-j'], ['M', 'u-m'], ['M', 'x'], ['M', 'y']]);
 ok(lg.S === 'u-s' && lg.J === 'u-j' && !lg.M, 'people: logins only for clear winners');
 ok(JSON.stringify(L.inferLogins([['S', 'u'], ['S', 'u'], ['J', 'u'], ['J', 'u'], ['J', 'u']])) === '{"J":"u"}', 'people: one login never goes to two people');
