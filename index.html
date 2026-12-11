@@ -384,10 +384,10 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.9.0";
+const TRACKER_VERSION="2.10.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
-const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps"];
+const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps","market","rivals","mktplan","wish","fests"];
 // 2.6.4: expense categories. Entries without "cat" are guessed from their text (shown as "geschätzt").
 const EXP_CATS=[["ki","KI-Dienste & Abos"],["art","Grafik & Assets"],["audio","Ton & Musik"],["steam","Steam & Veröffentlichung"],["mkt","Marketing"],["tech","Hardware & Software"],["other","Sonstiges"]];
 const EXP_GUESS=[[/steam|app.?id|direct.?geb/i,"steam"],[/claude|anthropic|higgsfield|meshy|tripo|openai|chatgpt|midjourney|elevenlabs|suno|\bki\b|\bai\b|credits?|\babo/i,"ki"],[/sound|musik|audio|\btöne?\b/i,"audio"],[/asset|modell|grafik|textur|illustr|logo|kapsel|capsule/i,"art"],[/werbung|anzeige|marketing|\bads?\b|tiktok|influenc|presse/i,"mkt"],[/laptop|\bpc\b|hardware|lizenz|software|domain|server/i,"tech"]];
@@ -429,7 +429,7 @@ function snapshot(d){const subs=allSubs(d),all=aggSubs(subs).pct,must=aggSubs(su
  const day=todayISO();const h=d.history||(d.history=[]);TL.fillHistory(h,day);const last=h[h.length-1];
  const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10,ig:Math.round(ig*10)/10};
  if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
-function emptyData(){return{schema:3,meta:{title:"",release:"",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],grades:[],fps:[],history:[],log:[]}}
+function emptyData(){return{schema:3,meta:{title:"",release:"",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],grades:[],fps:[],market:[],rivals:[],mktplan:[],wish:[],fests:[],history:[],log:[]}}
 function buildSeed(){const d=SEED_DATA?JSON.parse(JSON.stringify(SEED_DATA)):emptyData();snapshot(d);return d}
 function normalize(){
  data.people=data.people&&data.people.length?data.people:DEFAULT_PEOPLE;data.meta=data.meta||{};
@@ -901,7 +901,7 @@ async function openFile(p,n){
 async function hydrateImgs(){for(const im of document.querySelectorAll("details[open] img[data-fp]:not([src])")){try{const b=await fetchFile(im.dataset.fp);im.src=URL.createObjectURL(new Blob([b],{type:MIME[fext(im.dataset.fp)]||"image/png"}))}catch(e){im.alt="nicht ladbar"}}}
 
 // ================= Shared pieces =================
-const TABS=[["start","Cockpit"],["mine","Meine Arbeit"],["tasks","Arbeit"],["board","Brett"],["plan","Zeitplan & Gates"],["game","Spielstand & Qualität"],["dec","Entscheidungen"],["money","Geld"],["team","Team"],["ideas","Ideen"],["github","GitHub"],["room","Team-Raum"]];
+const TABS=[["start","Cockpit"],["mine","Meine Arbeit"],["tasks","Arbeit"],["board","Brett"],["plan","Zeitplan"],["game","Qualität"],["dec","Entscheidungen"],["money","Geld"],["market","Markt"],["analysis","Analysen"],["team","Team"],["ideas","Ideen"],["github","GitHub"],["room","Team-Raum"]];
 const chev=`<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function whoBadge(k,big){const p=person(k);return `<span class="who ${big?"big":""}" style="background:${p.c}" title="${esc(p.n)}">${esc(p.k||"–")}</span>`}
 const igBadge=s=>IG[s.ig]?`<span class="ig ig-${s.ig}" title="Im Spiel: ${esc(IG[s.ig].l)}${s.igAt?", geprüft "+esc(fmtD(s.igAt))+(s.igBy?" von "+esc(s.igBy):""):""}">${esc(IG[s.ig].s)}</span>`:"";
@@ -1316,6 +1316,101 @@ function tabMoney(){
   ${ui.expCat?`<div class="note" style="margin-top:6px">Nur Kategorie <b>${esc(catName(ui.expCat))}</b> <button class="btn sm ghost" data-act="expCat" data-v="">alle zeigen</button></div>`:""}
   ${ex.length?`<table class="t" style="margin-top:6px"><thead><tr><th>Datum</th><th>Wofür</th><th>Kategorie</th><th>Betrag</th><th>Bezahlt von</th><th></th></tr></thead><tbody>${exF.map(e=>`<tr><td>${esc(fmtDY(e.d))}</td><td>${esc(e.t)}${e.rec?` <span class="chip mixed">${e.recEnd?"Abo beendet":"monatlich"}</span>`:""}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</td><td>${esc(catName(expCat(e)))}${e.cat?"":` <span class="note">(geschätzt)</span>`}</td><td class="num">${eur(e.amt)}</td><td>${esc(personName(e.by||""))}</td><td class="ro-hide"><button class="btn sm ghost" data-act="editExpense" data-id="${e.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${e.id}" aria-label="Ausgabe löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Ausgaben.</div>`}</section>`}
 
+// ================= Tab: Markt & Marketing (2.10, framework; content comes later) =================
+const MK_STATE=[["plan","geplant"],["run","läuft"],["done","fertig"],["drop","verworfen"]];
+const FEST_STATE=[["check","prüfen"],["apply","angemeldet"],["in","dabei"],["no","nicht dabei"]];
+const lbl=(list,v)=>(list.find(x=>x[0]===v)||["",v||""])[1];
+const STORE_STEPS=[["capsule","Kapselbilder (Kopf, klein, groß, Bibliothek)"],["shots","Mindestens 5 Screenshots"],["trailer","Trailer"],["short","Kurzbeschreibung"],["desc","Beschreibung EN und DE"],["tags","Tags gesetzt"],["ai","KI-Offenlegung ausgefüllt"],["sys","Systemanforderungen"],["price","Preis festgelegt"]];
+const safeUrl=u=>/^https?:\/\//.test(u||"")?u:"";
+const MK={
+ market:{n:"Marktanalyse",fields:n=>[{label:"Titel",value:n.t||"",required:true},{label:"Datum",type:"date",value:n.d||todayISO()},{label:"Quelle oder Link",value:n.src||""},{wide:true,area:true,rows:5,label:"Kurzfazit",value:n.sum||""},{wide:true,files:true,label:"Anhänge",enabled:filesOn(),existing:n.files||[]}],
+  to:r=>({t:r[0],d:r[1],src:r[2],sum:r[3],_files:r[4]})},
+ rivals:{n:"Vergleichsspiel",fields:n=>[{label:"Name",value:n.t||"",required:true},{label:"Steam-Link",value:n.url||""},{label:"Preis",value:n.price||""},{label:"Erschienen",value:n.rel||""},{label:"Bewertungen (z. B. 92 % von 3.400)",value:n.rev||""},{wide:true,area:true,rows:3,label:"Notiz (was können wir lernen?)",value:n.note||""}],
+  to:r=>({t:r[0],url:r[1],price:r[2],rel:r[3],rev:r[4],note:r[5]})},
+ mktplan:{n:"Marketing-Eintrag",fields:n=>[{label:"Kanal (z. B. TikTok, Reddit, Presse)",value:n.ch||"",required:true},{label:"Ziel",value:n.t||""},{label:"Termin",type:"date",value:n.d||""},{label:"Verantwortlich",options:people().filter(p=>HUMANS(p.k)).map(p=>[p.k,p.n]),value:n.o||me()},{label:"Stand",options:MK_STATE,value:n.st||"plan"}],
+  to:r=>({ch:r[0],t:r[1],d:r[2],o:r[3],st:r[4]})},
+ wish:{n:"Wunschlisten-Stand",fields:n=>[{label:"Datum",type:"date",value:n.d||todayISO(),required:true},{label:"Wunschlisten gesamt",im:"numeric",value:n.v??"",required:true},{label:"Notiz (z. B. nach Trailer)",value:n.note||""}],
+  to:r=>{const v=parseInt(String(r[1]).replace(/\D/g,""),10);return isNaN(v)?null:{d:r[0],v,note:r[2]}}},
+ fests:{n:"Steam-Fest",fields:n=>[{label:"Name",value:n.t||"",required:true},{label:"von",type:"date",value:n.d||""},{label:"bis",type:"date",value:n.e||""},{label:"Stand",options:FEST_STATE,value:n.st||"check"},{label:"Notiz",value:n.note||""}],
+  to:r=>({t:r[0],d:r[1],e:r[2],st:r[3],note:r[4]})}};
+function wishChart(){const w=(data.wish||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));if(w.length<2)return"";return lineChart([{c:"var(--loden)",pts:w.map(x=>[x.d,x.v])}],{h:120})}
+function tabMarket(){
+ const F=docs.files||{},doc=n=>(F["docs/"+n]||{}).text||"";const st=data.meta.store||{};
+ const sorted=(k,f)=>(data[k]||[]).slice().sort(f||((a,b)=>(b.d||"").localeCompare(a.d||"")));
+ const addB=k=>`<button class="btn sm ro-hide" data-act="mkAdd" data-kind="${k}">+ ${esc(MK[k].n)}</button>`;
+ const ed=i=>`<span class="ro-hide" style="white-space:nowrap"><button class="btn sm ghost" data-act="mkEdit" data-id="${i.id}">ändern</button><button class="btn sm ghost" data-act="delItem" data-id="${i.id}" aria-label="löschen">✕</button></span>`;
+ const wl=sorted("wish",(a,b)=>a.d.localeCompare(b.d));const wLast=wl[wl.length-1],wPrev=wl[wl.length-2];
+ const docPanels=[["MARKET_WATCH.md","Marktbeobachtung"],["MARKETING_PLAN.md","Marketing-Plan"],["STORE_PAGE.md","Store-Seite"]].filter(([n])=>doc(n));
+ return pagehead("Markt & Marketing","Marktanalysen, Vergleichsspiele, Marketing-Plan, Store-Seite, Wunschlisten und Feste. Noch ein Gerüst: Inhalte kommen nach und nach.","")+`
+ <section class="grid g2">
+  <div class="panel"><div class="ph"><h2>Marktanalysen</h2><span class="sp"></span>${addB("market")}</div>
+   ${sorted("market").map(i=>`<details class="pt"><summary><b>${esc(fmtDY(i.d))}</b><span class="tt" style="font-weight:600">${esc(i.t)}</span><span class="preview">${esc((i.sum||"").slice(0,120))}</span></summary>
+    ${i.src?`<div class="small">Quelle: ${safeUrl(i.src)?`<a href="${esc(i.src)}" target="_blank" rel="noopener">${esc(i.src)}</a>`:esc(i.src)}</div>`:""}${i.sum?`<div class="txt">${esc(i.sum)}</div>`:""}${(i.files||[]).length?fileList(i.files):""}<div class="acts">${ed(i)}</div></details>`).join("")||`<div class="empty">Noch keine Analyse. Zum Beispiel: Steam-Trends im Genre, Preise vergleichbarer Spiele, Erkenntnisse aus einem Fest.</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Vergleichsspiele</h2><span class="sp"></span>${addB("rivals")}</div>
+   ${(data.rivals||[]).length?`<table class="t"><thead><tr><th>Spiel</th><th>Preis</th><th>Erschienen</th><th>Bewertungen</th><th></th></tr></thead><tbody>${sorted("rivals",(a,b)=>a.t.localeCompare(b.t)).map(i=>`<tr><td>${safeUrl(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.t)}</a>`:esc(i.t)}${i.note?`<div class="note">${esc(i.note)}</div>`:""}</td><td>${esc(i.price||"")}</td><td>${esc(i.rel||"")}</td><td>${esc(i.rev||"")}</td><td>${ed(i)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch keine Vergleichsspiele eingetragen.</div>`}</div>
+ </section>
+ <section class="panel" style="margin-top:16px"><div class="ph"><h2>Marketing-Plan und Kanäle</h2><span class="sp"></span>${addB("mktplan")}</div>
+  ${(data.mktplan||[]).length?`<table class="t"><thead><tr><th>Termin</th><th>Kanal</th><th>Ziel</th><th>Wer</th><th>Stand</th><th></th></tr></thead><tbody>${sorted("mktplan",(a,b)=>(a.d||"9").localeCompare(b.d||"9")).map(i=>`<tr><td>${i.d?esc(fmtDY(i.d)):"–"}</td><td><b>${esc(i.ch)}</b></td><td>${esc(i.t||"")}</td><td>${whoBadge(i.o||"")}</td><td><span class="chip ${i.st==="done"?"good":i.st==="drop"?"badr":"mixed"}">${esc(lbl(MK_STATE,i.st))}</span></td><td>${ed(i)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Noch kein Plan. Je Kanal ein Eintrag mit Ziel, Termin und Verantwortlichem.</div>`}</section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><div class="ph"><h2>Store-Seite</h2><span class="note">${STORE_STEPS.filter(([k])=>st[k]).length} von ${STORE_STEPS.length}</span></div>
+   <div class="rows">${STORE_STEPS.map(([k,l])=>`<label class="row small"><input type="checkbox" data-store="${k}" ${st[k]?"checked":""} ${VIEW_ONLY?"disabled":""}><span class="tt" style="font-weight:400">${esc(l)}</span><span class="note">${st[k]?fmtD(st[k]):""}</span></label>`).join("")}</div></div>
+  <div class="panel"><div class="ph"><h2>Wunschlisten</h2><span class="sp"></span>${addB("wish")}</div>
+   ${wLast?`<div class="row" style="gap:18px"><div><div class="note">Stand ${esc(fmtD(wLast.d))}</div><div class="num" style="font-size:26px;font-weight:800">${wLast.v.toLocaleString("de-DE")}</div></div>${wPrev?`<div class="note">${wLast.v-wPrev.v>=0?"+":""}${(wLast.v-wPrev.v).toLocaleString("de-DE")} seit ${esc(fmtD(wPrev.d))}</div>`:""}</div>${wishChart()}
+   <div class="rows" style="max-height:160px;overflow:auto;margin-top:6px">${wl.slice().reverse().map(i=>`<div class="row small"><span class="note">${esc(fmtDY(i.d))}</span><b>${i.v.toLocaleString("de-DE")}</b><span class="tt" style="font-weight:400">${esc(i.note||"")}</span>${ed(i)}</div>`).join("")}</div>`:`<div class="empty">Noch keine Zahlen. Sobald die Store-Seite live ist: Stand aus Steamworks mit Datum eintragen.</div>`}</div>
+ </section>
+ <section class="panel" style="margin-top:16px"><div class="ph"><h2>Fest-Kalender</h2><span class="sp"></span>${addB("fests")}</div>
+  ${(data.fests||[]).length?`<div class="rows">${sorted("fests",(a,b)=>(a.d||"9").localeCompare(b.d||"9")).map(i=>{const dt=i.d?daysTo(i.d):null;return `<div class="row small"><b style="min-width:180px">${esc(i.t)}</b><span class="note">${i.d?esc(fmtDY(i.d))+(i.e&&i.e!==i.d?" bis "+esc(fmtDY(i.e)):""):"Termin offen"}${dt!=null&&dt>=0?" · in "+dt+" T":""}</span><span class="chip ${i.st==="in"?"good":i.st==="no"?"badr":"mixed"}">${esc(lbl(FEST_STATE,i.st))}</span><span class="tt" style="font-weight:400">${esc(i.note||"")}</span>${ed(i)}</div>`}).join("")}</div>`:`<div class="empty">Noch keine Feste eingetragen.</div>`}</section>
+ ${docPanels.length?`<section class="grid g2" style="margin-top:16px">${docPanels.map(([n,t])=>`<details class="panel"><summary><b>${esc(t)}</b> <span class="note">docs/${esc(n)}, nur lesen</span></summary><div style="margin-top:8px">${mdLite(doc(n))}</div><a class="small" href="${ghUrl("/blob/main/docs/"+n)}" target="_blank" rel="noopener">ganze Datei</a></details>`).join("")}</section>`:""}`}
+
+// ================= Tab: Analysen (2.10) =================
+// Plain SVG line chart. series: [{c, pts:[[iso, value]], dash}]
+function lineChart(series,o){o=o||{};const W=o.w||560,H=o.h||170,L=36,R=8,T=10,B=22;const all=series.flatMap(s=>s.pts);if(!all.length)return`<div class="empty">keine Daten</div>`;
+ const ds=all.map(p=>p[0]).sort(),d0=ds[0],d1=ds[ds.length-1];const span=Math.max(1,daysTo(d1)-daysTo(d0));const mx=Math.max(1,o.max||0,...all.map(p=>p[1]));
+ const X=d=>L+(daysTo(d)-daysTo(d0))/span*(W-L-R),Y=v=>T+(1-v/mx)*(H-T-B);
+ let g="";for(const f of [0,.5,1]){const v=Math.round(mx*f),y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-4}" y="${y+4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`}
+ g+=`<text x="${L}" y="${H-6}" font-size="10" fill="var(--mute)">${fmtD(d0)}</text><text x="${W-R}" y="${H-6}" font-size="10" text-anchor="end" fill="var(--mute)">${fmtD(d1)}</text>`;
+ for(const s of series)if(s.pts.length)g+=`<polyline fill="none" stroke="${s.c}" stroke-width="2" ${s.dash?'stroke-dasharray="4 3"':""} points="${s.pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">${g}</svg>`}
+// Grouped weekly bars. rows: [{w:iso, v:{key:n}}], keys: [[key,label,color]]
+function barChart(rows,keys,o){o=o||{};const W=560,H=o.h||170,L=30,B=22,T=10;if(!rows.length)return`<div class="empty">keine Daten</div>`;
+ const mx=Math.max(1,...rows.flatMap(r=>keys.map(k=>r.v[k[0]]||0)));const gw=(W-L)/rows.length,bw=Math.max(3,Math.min(18,(gw-6)/keys.length));let g="";
+ for(const f of [0,.5,1]){const v=Math.round(mx*f),y=T+(1-v/mx)*(H-T-B);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-4}" y="${y+4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`}
+ rows.forEach((r,i)=>{const x0=L+i*gw+(gw-bw*keys.length)/2;keys.forEach(([k,l,c],j)=>{const v=r.v[k]||0,h=v/mx*(H-T-B);g+=`<rect x="${(x0+j*bw).toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"><title>${esc(l)}, Woche ab ${fmtD(r.w)}: ${v}</title></rect>`});
+  if(i%Math.ceil(rows.length/8)===0)g+=`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-6}" font-size="10" text-anchor="middle" fill="var(--mute)">${fmtD(r.w)}</text>`});
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">${g}</svg><div class="legend">${keys.map(([k,l,c])=>`<span><b style="background:${c}"></b>${esc(l)}</span>`).join("")}</div>`}
+const weekOf=iso=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return isoOf(d)};
+function tabAnalysis(){
+ const first=Object.values(live.issues||{}).reduce((m,x)=>x.created&&x.created<m?x.created:m,"9999").slice(0,10);
+ const auto=first<"9999"?Math.max(2,Math.min(8,Math.ceil((daysTo(todayISO())-daysTo(first)+1)/7)+1)):8;const weeks=+(ui.anW||auto);const t=todayISO(),from=TL.addDays(weekOf(t),-7*(weeks-1));const days=TL.ghDaily(live.issues||{},from,t);
+ const iss=Object.values(live.issues||{});
+ const wk={};const W=w=>wk[w]||(wk[w]={w,v:{}});for(let i=0;i<weeks;i++)W(TL.addDays(from,7*i));
+ const ppl=people().filter(p=>HUMANS(p.k));
+ for(const d of days){const r=W(weekOf(d.d));for(const [login,n] of Object.entries(d.mergedBy||{})){const k=ghPerson(login)||"?";r.v[k]=(r.v[k]||0)+n}}
+ for(const x of iss){if(x.pr||!(x.labels||[]).includes("bug"))continue;const c=(x.created||"").slice(0,10),cl=(x.closed||"").slice(0,10);if(c>=from)W(weekOf(c)).v.bIn=(W(weekOf(c)).v.bIn||0)+1;if(x.state==="closed"&&cl>=from)W(weekOf(cl)).v.bOut=(W(weekOf(cl)).v.bOut||0)+1}
+ const lead={};for(const x of iss){if(!x.pr||!x.merged||!x.created)continue;const m=x.merged.slice(0,10);if(m<from)continue;(lead[weekOf(m)]=lead[weekOf(m)]||[]).push((Date.parse(x.merged)-Date.parse(x.created))/36e5)}
+ const med=a=>{const s=a.slice().sort((p,q)=>p-q);return s.length?s[Math.floor(s.length/2)]:0};
+ for(const d of decisions)if(d.iso&&d.iso>=from&&d.id.startsWith("D-"))W(weekOf(d.iso)).v.dec=(W(weekOf(d.iso)).v.dec||0)+1;
+ const rows=Object.values(wk).filter(r=>r.w<=t).sort((a,b)=>a.w.localeCompare(b.w));
+ const cum=[];let acc=0;for(const e of (data.expenses||[]).slice().filter(e=>e.d).sort((a,b)=>a.d.localeCompare(b.d))){acc+=+e.amt||0;cum.push([e.d,Math.round(acc)])}
+ const h=(data.history||[]).filter(x=>x.d>=from);
+ const leadPts=rows.filter(r=>lead[r.w]).map(r=>[r.w,Math.round(med(lead[r.w])*10)/10]);
+ const pc=["var(--loden)","#d9822b","#5a6fb0","#8a5a9e","#4f9a8e"];
+ return pagehead("Analysen","Verläufe aus GitHub und den Tracker-Daten. Alles wird beim Öffnen neu berechnet.",`<select id="anW">${[...new Set([auto,4,8,12,26])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===weeks?"selected":""}>letzte ${n} Wochen</option>`).join("")}</select>`)+`
+ <section class="grid g2">
+  <div class="panel"><h2>Offene Issues und Bugs</h2>${lineChart([{c:"var(--loden)",pts:days.map(d=>[d.d,d.open])},{c:"var(--alm)",pts:days.map(d=>[d.d,d.bugs])}])}<div class="legend"><span><b style="background:var(--loden)"></b>offene Issues</span><span><b style="background:var(--alm)"></b>offene Bugs</span></div></div>
+  <div class="panel"><h2>Gemergte PRs je Person und Woche</h2>${barChart(rows,[...ppl.map((p,i)=>[p.k,p.n,p.c||pc[i%pc.length]]),["?","andere","#9aa6a0"]].filter(k=>rows.some(r=>r.v[k[0]])))}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Bugs: Zu- und Abgang je Woche</h2>${barChart(rows,[["bIn","neu","var(--alm)"],["bOut","geschlossen","var(--ok)"]])}</div>
+  <div class="panel"><h2>Durchlaufzeit PR</h2><div class="note">Median in Stunden von „geöffnet“ bis „gemergt“, je Woche.</div>${leadPts.length?lineChart([{c:"#5a6fb0",pts:leadPts}]):`<div class="empty">keine gemergten PRs im Zeitraum</div>`}</div>
+ </section>
+ <section class="grid g2" style="margin-top:16px">
+  <div class="panel"><h2>Entscheidungen je Woche</h2>${barChart(rows,[["dec","neue D-Nummern","var(--loden)"]])}</div>
+  <div class="panel"><h2>Budget-Verlauf</h2>${cum.length?lineChart([{c:"var(--loden)",pts:cum},...(+data.meta.budget?[{c:"var(--alm)",dash:true,pts:[[cum[0][0],+data.meta.budget],[t,+data.meta.budget]]}]:[])],{max:+data.meta.budget||0}):`<div class="empty">keine Ausgaben</div>`}<div class="legend"><span><b style="background:var(--loden)"></b>ausgegeben (Summe)</span>${+data.meta.budget?`<span><b style="background:var(--alm)"></b>Budget</span>`:""}</div></div>
+ </section>
+ <section class="panel" style="margin-top:16px"><h2>Fortschritt laut Tracker</h2>${h.length>1?lineChart([{c:"var(--loden)",pts:h.map(x=>[x.d,x.must])},{c:"#9aa6a0",pts:h.map(x=>[x.d,x.all])},{c:"var(--ok)",pts:h.map(x=>[x.d,x.ig])}],{max:100,w:1160}):`<div class="empty">noch zu wenig Tage</div>`}
+  <div class="legend"><span><b style="background:var(--loden)"></b>Must</span><span><b style="background:#9aa6a0"></b>alles</span><span><b style="background:var(--ok)"></b>im Spiel testbar</span></div></section>`}
+
 // ================= Tab: Team =================
 function tabTeam(){
  const subs=[...eachSub(data)];
@@ -1614,7 +1709,7 @@ function render(){
  $("#hSub").textContent=(data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker")+(live.at?" · GitHub abgeglichen "+ago(new Date(live.at).toISOString()):"");
  const sel=$("#meSel"),known=people().some(p=>p.k&&p.k===cfg.user);sel.innerHTML=(known?"":`<option value="" selected>– wählen –</option>`)+people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
  const who=$("#who");if(who)who.innerHTML=!known&&remoteOK&&people().some(p=>p.k)?`<div class="banner"><b>Wer bist du?</b> Bitte oben bei „Ich bin“ deinen Namen wählen, damit Änderungen mit deinem Namen gespeichert werden.</div>`:"";
- const fn={start:tabStart,mine:tabMine,tasks:tabTasks,board:tabBoard,game:tabGame,plan:tabPlan,dec:tabDec,money:tabMoney,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
+ const fn={start:tabStart,mine:tabMine,tasks:tabTasks,board:tabBoard,game:tabGame,plan:tabPlan,dec:tabDec,money:tabMoney,market:tabMarket,analysis:tabAnalysis,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
  $("#view").innerHTML=fn();if(tab==="dec"&&ui.decq)decFilter(ui.decq);
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
  const imp=$("#fImport");if(imp)imp.onchange=importJSON;
@@ -1759,6 +1854,11 @@ document.addEventListener("click",async e=>{
    commit({k:"add",parent:r[1],coll:"subs",item},"neu aus Playtest: "+r[0]);break}
   case"editAgenda":editItem(id,"Thema ändern",n=>[{label:"Thema",value:n.t,required:true}],r=>r[0]?{t:r[0]}:null,n=>`Thema geändert: ${n.t}`);break;
   case"editLink":editItem(id,"Link ändern",n=>[{label:"Titel",value:n.t,required:true},{label:"Adresse (https://…)",value:n.url,required:true}],r=>/^https?:\/\//.test(r[1])?{t:r[0],url:r[1]}:null,n=>`Link geändert: ${n.t}`);break;
+  case"mkAdd":case"mkEdit":{const kind=act==="mkAdd"?b.dataset.kind:f&&f.kind;const M=MK[kind];if(!M)return;const old=act==="mkEdit"?s:{};
+   const r=await ask(M.n+(act==="mkAdd"?" eintragen":" ändern"),M.fields(old),"Speichern");if(!r)return;const v=M.to(r);if(!v)return toast("Eingabe nicht erkannt");
+   if("_files" in v)v.files=await settleFiles(v,old.files||[]);
+   if(act==="mkAdd")commit({k:"add",coll:kind,item:Object.assign({id:uid(),by:me()},v)},M.n+": "+(v.t||v.ch||v.v));
+   else{const ch={};for(const [k,x] of Object.entries(v))if(JSON.stringify(old[k]??"")!==JSON.stringify(x))ch[k]=x;if(Object.keys(ch).length)commit({k:"set",id,f:ch},M.n+" geändert: "+(old.t||old.ch||old.d))}break}
   case"addGrade":case"editGrade":{const old=id&&findNode(data,id);const n=old?old.node:{d:todayISO(),src:"",g:((data.grades||[]).slice(-1)[0]||{g:[]}).g.map(x=>({a:x.a,v:"",m:x.m}))};
    const txt=(n.g||[]).map(x=>`${x.a}: ${x.v}/${x.m}`).join("\n");
    const r=await ask(old?"Noten ändern":"Noten eintragen",[{label:"Datum",type:"date",value:n.d,required:true},{label:"Quelle (z. B. Bericht, Playtest)",value:n.src||""},{wide:true,area:true,rows:10,label:"Noten, je Zeile „Bereich: Punkte/Maximum“",ph:"Technik: 8/8\nKoop: 5/7",value:txt}],"Speichern");if(!r)return;
@@ -1776,7 +1876,7 @@ document.addEventListener("click",async e=>{
    commit({k:"meta",f:{igCheck:{at:todayISO(),by:meN,sha:r[1],ref:"Build "+r[1],how:r[2]}}},"Ingame-Prüfung gegen Build "+r[1]);break}
   case"addBuild":{const art=latestBuild();const r=await askBuild("Playtest-Bericht",{d:todayISO(),ref:art?art.sha:"",who:meN,r:"gemischt"});if(!r)return;r.files=await settleFiles(r,[]);
    commit({k:"add",coll:"builds",item:Object.assign({id:uid(),by:meN},r)},"Playtest "+fmtD(r.d)+" ("+r.r+")");break}
-  case"delItem":{const lbl=f.kind==="fps"?"Messung":f.kind==="grades"?"Noten":f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="ideas"?"Idee":f.kind==="agenda"?"Thema":"Link";if(await confirmBox(lbl+" löschen?"+((s.files||[]).length?" Die "+s.files.length+" Anhänge werden dabei ebenfalls gelöscht.":""),"Löschen")){(s.files||[]).forEach(x=>dropFile(x.p));commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""))}break}
+  case"delItem":{const lbl=f.kind==="fps"?"Messung":f.kind==="grades"?"Noten":f.kind==="builds"?"Playtest":f.kind==="expenses"?"Ausgabe":f.kind==="ideas"?"Idee":f.kind==="agenda"?"Thema":MK[f.kind]?MK[f.kind].n:"Link";if(await confirmBox(lbl+" löschen?"+((s.files||[]).length?" Die "+s.files.length+" Anhänge werden dabei ebenfalls gelöscht.":""),"Löschen")){(s.files||[]).forEach(x=>dropFile(x.p));commit({k:"del",id},lbl+" gelöscht: "+(s.t||s.d||""))}break}
   case"editMeeting":{const m=data.meta.meeting||{};const r=await ask("Nächstes Treffen",[{label:"Datum",type:"date",value:m.d||""},{label:"Uhrzeit",value:m.time||""},{label:"Wo (Ort oder Link)",value:m.where||""}],"Speichern");if(!r)return;commit({k:"meta",f:{meeting:{d:r[0],time:r[1],where:r[2]}}},"Treffen: "+(r[0]?fmtDY(r[0]):"kein Termin"));break}
   case"addAgenda":{const r=await ask("Thema fürs Treffen",[{label:"Thema",required:true}],"Hinzufügen");if(!r||!r[0])return;commit({k:"add",coll:"agenda",item:{id:uid(),t:r[0],by:meN,at:new Date().toISOString(),done:false}},"Thema: "+r[0]);break}
   case"clearAgenda":{const done=(data.agenda||[]).filter(a=>a.done);if(done.length&&await confirmBox(done.length+" erledigte Themen entfernen?","Entfernen"))commit(done.map(a=>({k:"del",id:a.id})),done.length+" erledigte Themen entfernt");break}
@@ -1803,6 +1903,8 @@ document.addEventListener("change",e=>{
  const el=e.target;
  if(el.dataset.relblk!==undefined&&el.dataset.relblk){const k=el.dataset.relblk;commit({k:"meta",f:{relBlk:{[k]:el.checked?todayISO():""}}},"Release-Blocker "+(el.checked?"erledigt":"wieder offen"));return}
  if(el.dataset.steam){const k=el.dataset.steam,l=(STEAM_STEPS.find(x=>x[0]===k)||[k,k])[1];commit({k:"meta",f:{steam:{[k]:el.checked?todayISO():""}}},"Steam: "+l+(el.checked?" erledigt":" wieder offen"));return}
+ if(el.dataset.store){const k=el.dataset.store,l=(STORE_STEPS.find(x=>x[0]===k)||[k,k])[1];commit({k:"meta",f:{store:{[k]:el.checked?todayISO():""}}},"Store-Seite: "+l+(el.checked?" erledigt":" wieder offen"));return}
+ if(el.id==="anW"){ui.anW=+el.value;saveUI();render();return}
  if(el.id==="decby"){ui.decF=el.value||"all";saveUI();render();decFilter(ui.decq||"");return}
  if(el.dataset.prtopic){const n=el.dataset.prtopic,v=el.value,f=v&&findNode(data,v);commit({k:"meta",f:{prTopic:{[n]:v}}},"PR #"+n+(f?" → "+f.node.t:" ohne Thema"));return}
  if(el.classList.contains("flt")){F()[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;saveUI();render();return}
