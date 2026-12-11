@@ -1574,7 +1574,7 @@ async function editPerson(k){
  const r=await ask(p.n,[{label:"Status: woran gerade",value:p.focus||""},{label:"Rolle",value:p.role||""},{label:"Zeit pro Woche (Stunden)",value:p.hours||""},{label:"Abwesend (z. B. „bis 08.12.“), leer = da",value:p.away||""},
   {label:"Name",value:p.n,required:true},{label:"Farbe",type:"color",value:p.c||"#2d5a4a"},{label:"Art",options:[["0","Mensch"],["1","Claude-Projekt / Agent"]],value:isAgent(k)?"1":"0"},
   {label:own?`Entfernen (geht nicht: ${own} Teilaufgaben eingetragen)`:"Person entfernen?",options:own?[["0","nein"]]:[["0","nein"],["1","ja, entfernen"]],value:"0"},
-  {label:"GitHub-Login (für Zuständigkeit und PRs)",value:p.gh||""},{label:"Kürzel auf dem Brett (z. B. basti), mehrere mit Komma",value:(p.alias||[]).join(", ")}],"Speichern");if(!r)return;
+  {label:"GitHub-Login (für Zuständigkeit und PRs)",value:p.gh||""},{label:"Kürzel auf dem Brett (z. B. anna), mehrere mit Komma",value:(p.alias||[]).join(", ")}],"Speichern");if(!r)return;
  if(r[7]==="1"){if(await confirmBox(`${p.n} aus dem Team entfernen?`,"Entfernen"))commit({k:"pdel",p:k},`Person entfernt: ${p.n}`);return}
  const f={focus:r[0],role:r[1],hours:r[2],away:r[3],n:r[4]||p.n,c:r[5]||p.c,agent:r[6]==="1",gh:(r[8]||"").trim().replace(/^@/,""),alias:(r[9]||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean)};if(f.focus!==(p.focus||""))f.focusAt=new Date().toISOString();
  commit({k:"pset",p:k,f},`${f.n}: Angaben aktualisiert`)}
