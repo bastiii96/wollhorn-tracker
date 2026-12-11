@@ -212,7 +212,7 @@
     return os ? { os, test: /(^|-)test($|-)/.test(n) } : null;
   }
   const lc = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  // Does a short name ("basti", "matze", "joshua") mean this person? Explicit aliases first, then name rules.
+  // Does a short name (board short names like "sabi") mean this person? Explicit aliases first, then name rules.
   function aliasMatch(short, p) {
     const s = lc(short), n = lc((p && p.n) || "").split(/\s+/)[0];
     if (!s || !p || !p.k) return false;
