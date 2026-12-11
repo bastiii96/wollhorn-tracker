@@ -317,7 +317,7 @@ body.view .ro-hide{display:none!important}
 </header>
 <div class="tabbar"><nav class="tabs" id="tabs" aria-label="Bereiche"></nav></div>
 <main>
- <div id="banner"></div>
+ <div id="banner"></div><div id="who"></div>
  <div id="view"></div>
 </main>
 <footer>Tracker-Version <span id="ftVer"></span>. Daten: Branch <code id="ftBranch">tracker-data</code> im Repo (nie nach main mergen). Jede Änderung ist ein Commit mit Name und Zeit.</footer>
@@ -330,7 +330,7 @@ body.view .ro-hide{display:none!important}
  <label for="sUser">Wer bist du?</label><select id="sUser"></select>
  <label for="sTok">GitHub-Token (bleibt nur in diesem Browser)</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_… oder ghp_…">
  <div class="hint">Damit liest und speichert der Tracker die Daten im Repo und zeigt PRs, Issues, CI und Builds live. Rechte: Contents lesen und schreiben, Issues, Pull requests und Actions lesen (fine-grained) oder Scope <code>repo</code> (classic). Nie in Dateien, Chats oder Screenshots.</div>
- <label for="sRepo">Repo (owner/name)</label><input id="sRepo">
+ <label for="sRepo">Repo mit den Daten (owner/name, bekommst du vom Team)</label><input id="sRepo" placeholder="owner/name" autocomplete="off">
  <label for="sBranch">Daten-Branch</label><input id="sBranch">
  <label for="sPath">Pfad der Datendatei</label><input id="sPath">
  <label for="sPoll">Daten neu laden alle … Sekunden (0 = aus)</label><input id="sPoll" type="number" min="0" step="1">
@@ -341,6 +341,7 @@ body.view .ro-hide{display:none!important}
  </div>
  <div class="hint" id="sMsg" role="status"></div>
 </form></dialog>
+<script src="js/lib.js"></script>
 <script>
 "use strict";
 // ================= Basics =================
@@ -361,7 +362,8 @@ const LS={cfg:"wh_tracker_cfg",data:"wh_tracker_data",ui:"wh_tracker_ui",pending
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsJSON=k=>{try{return JSON.parse(lsGet(k)||"null")||{}}catch(e){return {}}};
-const DEFAULT_PEOPLE=[{k:"J",n:"Joshua",c:"#b5762a"},{k:"S",n:"Sebastian",c:"#2d5a4a"},{k:"M",n:"Matthias",c:"#4c63a8"},{k:"A",n:"Game-Agent",c:"#6f7d7a"},{k:"B",n:"Studio-Agent",c:"#94677f"},{k:"",n:"offen",c:"#a9b4b1"}];
+// 2.7: no names in the public code. People (with GitHub login "gh" and board aliases) live in the data file only.
+const DEFAULT_PEOPLE=[{k:"",n:"offen",c:"#a9b4b1"}];
 const isAgent=k=>{const p=((typeof data!=="undefined"&&data&&data.people)||DEFAULT_PEOPLE).find(x=>x.k===k);return p?(p.agent??["A","B"].includes(k)):false};
 const HUMANS=k=>!!k&&!!((typeof data!=="undefined"&&data&&data.people)||DEFAULT_PEOPLE).find(p=>p.k===k)&&!isAgent(k);
 
@@ -376,7 +378,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.6.4";
+const TRACKER_VERSION="2.7.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas"];
@@ -389,10 +391,13 @@ const catName=k=>(EXP_CATS.find(c=>c[0]===k)||[0,"Sonstiges"])[1];
 const IDEA_ST=[["new","Neu"],["talk","Wird besprochen"],["yes","Angenommen"],["no","Verworfen"]];
 const ideaVotes=i=>Object.keys(i).filter(k=>k.startsWith("v_")&&i[k]).map(k=>k.slice(2));
 
-let cfg=Object.assign({user:"S",token:"",repo:"joshuaschuster30-gif/wollhorn",branch:"tracker-data",path:"tracker/progress.json",poll:60},lsJSON(LS.cfg));
+let cfg=Object.assign({user:"",token:"",repo:"",branch:"tracker-data",path:"tracker/progress.json",poll:60},lsJSON(LS.cfg));
 let ui=Object.assign({open:{},editSub:null,tab:"start",taskView:"list",f:{}},lsJSON(LS.ui));
 let data=null, sha=null, pending=[], syncing=false, lastErr="", remoteOK=false, pollT=null, saveT=null, deferRender=false, newVersion=null;
 let live=Object.assign({issues:{},at:0},lsJSON(LS.live));
+// 2.7: project docs from main (board, roadmap, gates, decisions, status), cached by blob sha so only changed files load again.
+delete live.decisions;delete live.status;
+let docs=Object.assign({files:{},at:0},lsJSON("wh_tracker_docs"));const saveDocs=()=>lsSet("wh_tracker_docs",JSON.stringify(docs));
 // Time of the previous visit: changes by others after it are marked as new.
 const prevSeen=lsGet("wh_tracker_seen")||"";const markSeen=()=>lsSet("wh_tracker_seen",new Date().toISOString());
 const saveUI=()=>lsSet(LS.ui,JSON.stringify(ui));
@@ -415,10 +420,10 @@ function aggIg(subs){subs=subs.filter(s=>!s.drop);let W=0,V=0;const n={ok:0,teil
 const allSubs=d=>d.areas.flatMap(a=>a.tasks.flatMap(t=>t.subs));
 function* eachSub(d){for(const a of d.areas)for(const t of a.tasks)for(const s of t.subs)yield{a,t,s}}
 function snapshot(d){const subs=allSubs(d),all=aggSubs(subs).pct,must=aggSubs(subs.filter(s=>s.prio==="M")).pct,ig=aggIg(subs.filter(s=>s.prio==="M")).pct;
- const day=todayISO();const h=d.history||(d.history=[]);const last=h[h.length-1];
+ const day=todayISO();const h=d.history||(d.history=[]);TL.fillHistory(h,day);const last=h[h.length-1];
  const e={d:day,all:Math.round(all*10)/10,must:Math.round(must*10)/10,ig:Math.round(ig*10)/10};
  if(last&&last.d===day)h[h.length-1]=e;else h.push(e);if(h.length>400)h.splice(0,h.length-400)}
-function emptyData(){return{schema:3,meta:{title:"WOLLHORN",release:"2026-12-28",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],history:[],log:[]}}
+function emptyData(){return{schema:3,meta:{title:"",release:"",created:todayISO()},people:DEFAULT_PEOPLE,areas:[],milestones:[],expenses:[],builds:[],agenda:[],links:[],ideas:[],history:[],log:[]}}
 function buildSeed(){const d=SEED_DATA?JSON.parse(JSON.stringify(SEED_DATA)):emptyData();snapshot(d);return d}
 function normalize(){
  data.people=data.people&&data.people.length?data.people:DEFAULT_PEOPLE;data.meta=data.meta||{};
@@ -554,7 +559,31 @@ function startPoll(){clearInterval(pollT);if(useRemote()&&+cfg.poll>0)pollT=setI
 
 // ================= GitHub live data (PRs, issues, CI, builds, repo status) =================
 let liveBusy=false,liveFetched=0;
-async function getJSON(p){const r=await api(p);if(!r.ok){const e=new Error(r.status===403||r.status===404?"kein Zugriff ("+r.status+")":"HTTP "+r.status);e.status=r.status;throw e}return r.json()}
+// 2.7: conditional requests. An unchanged answer comes back as 304, costs no rate limit and is taken from memory.
+const etags=new Map();
+async function getJSON(p){const c=etags.get(p);const r=await api(p,c?{headers:{"If-None-Match":c.e}}:{});
+ if(r.status===304&&c)return c.j;
+ if(!r.ok){const e=new Error(r.status===403||r.status===404?"kein Zugriff ("+r.status+")":"HTTP "+r.status);e.status=r.status;throw e}
+ const j=await r.json();const et=r.headers&&r.headers.get("ETag");if(et)etags.set(p,{e:et,j});return j}
+// Issue (or PR seen through the issues API) -> compact record kept in the browser.
+const issueRec=it=>({n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,merged:(it.pull_request&&it.pull_request.merged_at)||"",labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||"",assg:(it.assignees||[]).map(a=>a.login),ck:ghChecklist(it.body),xr:issueRefs(it.title,it.body)});
+// Project docs read from main. Board folders are listed; a file is fetched again only when its blob sha changed.
+const DOC_FILES=["ROADMAP.md","QUALITY_GATES.md","DECISIONS.md","STATUS.md","MARKET_WATCH.md","MARKETING_PLAN.md","STORE_PAGE.md"];
+async function loadDocs(){
+ const want=[];const dir=await getJSON("/contents/docs?ref=main");
+ for(const f of Array.isArray(dir)?dir:[])if(f.type==="file"&&DOC_FILES.includes(f.name))want.push({path:f.path,sha:f.sha,dir:"",name:f.name});
+ for(const sub of["karten","fragen","personen"]){let l=[];try{l=await getJSON("/contents/docs/board/"+sub+"?ref=main")}catch(e){if(e.status!==404)throw e}
+  for(const f of Array.isArray(l)?l:[])if(f.type==="file"&&/\.md$/.test(f.name)&&!f.name.startsWith("_"))want.push({path:f.path,sha:f.sha,dir:sub,name:f.name})}
+ const files={};
+ await Promise.all(want.map(async w=>{const old=docs.files[w.path];if(old&&old.sha===w.sha&&typeof old.text==="string"){files[w.path]=old;return}
+  const b=await getJSON("/git/blobs/"+w.sha);files[w.path]={sha:w.sha,dir:w.dir,name:w.name,text:b64d(b.content||"")}}));
+ docs.files=files;docs.at=Date.now();saveDocs();deriveDocs()}
+// Parsed views of the docs (rebuilt from the cache, never stored twice).
+let board={cards:[],questions:[],persons:[],overlaps:[]},roadmap=[],gates=[],decisions=[],statusMd="";
+function deriveDocs(){const F=docs.files||{},txt=n=>(F["docs/"+n]||{}).text||"";
+ board=TL.parseBoard(Object.values(F).filter(f=>f.dir).map(f=>({name:f.name,dir:f.dir,text:f.text})));
+ const ref=todayISO();roadmap=TL.parseRoadmap(txt("ROADMAP.md"),ref);gates=TL.parseGates(txt("QUALITY_GATES.md"));
+ decisions=TL.parseDecisions(txt("DECISIONS.md"));statusMd=txt("STATUS.md")}
 async function getText(path){const j=await getJSON("/contents/"+encPath(path)+"?ref=main&_="+Date.now());return b64d(j.content)}
 // New open GitHub issues become tasks automatically. Only numbers above meta.issMark count,
 // so a deleted imported task does not come back. Start value: highest issue already linked.
@@ -650,8 +679,20 @@ function autoImportIssues(){
  commit({k:"issimp",mark:top,items},"GitHub: "+items.length+(items.length===1?" neues Issue":" neue Issues")+" übernommen ("+items.map(x=>"#"+x.iss).join(", ")+")"+(ns?", "+ns+" davon einsortiert":""))}
 // ---- GitHub sync (2.4): runs in the browser of whoever has the tracker open, no server, no AI. ----
 // GitHub login -> tracker person. Extra or changed logins: data.meta.ghLogins {"login":"K"}.
-const GH_PEOPLE={"joshuaschuster30-gif":"J","bastiii96":"S","He1zungAuf5":"M"};
-const ghPerson=l=>(data.meta.ghLogins||{})[l]||GH_PEOPLE[l]||"";
+// 2.7: login -> person from the data (people[].gh, older files: meta.ghLogins). Nothing hard-coded.
+const ghPerson=l=>{if(!l||!data)return"";const p=people().find(x=>x.k&&x.gh&&x.gh.toLowerCase()===String(l).toLowerCase());return p?p.k:(data.meta.ghLogins||{})[l]||""};
+// People without a GitHub login get one guessed from tasks the tracker linked before (owner vs. assignee, PR author).
+function learnLogins(){
+ if(VIEW_ONLY||!data||!remoteOK)return;const need=people().filter(p=>HUMANS(p.k)&&!p.gh);if(!need.length)return;
+ const iss=live.issues||{},pairs=[];
+ for(const x of eachSub(data)){const s=x.s,i=s.iss&&iss[String(s.iss)];if(!i)continue;
+  for(const l of i.assg||[]){if(s.ghA)pairs.push([s.ghA,l]);else if(HUMANS(s.o))pairs.push([s.o,l])}
+  if(s.ghPr&&HUMANS(s.o)){const pr=iss[String(s.ghPr)];if(pr&&pr.user)pairs.push([s.o,pr.user])}}
+ const taken=new Set(people().filter(p=>p.gh).map(p=>p.gh.toLowerCase()));
+ const got=Object.entries(TL.inferLogins(pairs)).filter(([k,l])=>need.some(p=>p.k===k)&&!taken.has(l.toLowerCase()));
+ if(!got.length)return;
+ const ops=got.map(([k,l])=>({k:"pset",p:k,f:{gh:l}}));
+ commit(ops,"GitHub-Logins zugeordnet: "+got.map(([k,l])=>personName(k)+" = "+l).join(", "))}
 // Issues a pull request works on: branch "<lane>/<nr>-name" and "closes/fixes/refs #nr" in title or body.
 function prRefs(p){const r=new Set();const m=/^[a-z]+\/(\d+)[-_]/i.exec((p.head&&p.head.ref)||"");if(m)r.add(m[1]);
  const txt=(p.title||"")+"\n"+(p.body||"");for(const x of txt.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+#(\d+)/gi))r.add(x[1]);return[...r]}
@@ -681,6 +722,7 @@ function ghSync(){
  if(VIEW_ONLY||!data||!remoteOK||!useRemote()||!liveFetched||Date.now()-liveFetched>120000)return;
  const err=live.err||{};if(err.issues||err.prs)return;
  const iss=live.issues||{};if(!Object.keys(iss).length)return;
+ learnLogins();
  const msg=[],now=new Date().toISOString(),by={by:"GitHub",at:now};let ops=[];sortCache=null;
  // Every op is applied at once, so later rules see earlier results; commit replays them (all idempotent).
  const put=op=>{applyOp(data,op);ops.push(op)};
@@ -722,10 +764,12 @@ function ghSync(){
   for(const s of subs){
    // 2) Person. GitHub assignee wins whenever it changes; otherwise the PR author fills an empty or agent task.
    const asg=i&&!i.pr?(i.assg||[]).map(ghPerson).find(Boolean)||"":"";
-   const iFresh=i&&!(s.ghIU&&(i.upd||"")<s.ghIU);
+   // 2.7: an assignee the tracker cannot map yet leaves the person alone (no clearing, no PR-author fallback).
+   const unknownAsg=!!(i&&!i.pr&&(i.assg||[]).length&&!asg);
+   const iFresh=i&&!(s.ghIU&&(i.upd||"")<s.ghIU)&&!unknownAsg;
    if(iFresh&&!asg&&s.ghA&&i&&!i.pr)set(s,{ghA:"",ghIU:i.upd||""});
    if(iFresh&&asg&&s.ghA!==asg){const f={ghA:asg,ghIU:i.upd||""};if(s.o!==asg){f.o=asg;f.oPrev=s.o||"";msg.push(s.t+" → "+personName(asg)+" (zugewiesen auf GitHub)")}set(s,f)}
-   else if(!asg){const author=ghPerson((p||m||{}).user);if(author&&s.o!==author&&(!s.o||!HUMANS(s.o))){set(s,{o:author,oPrev:s.o||""});msg.push(s.t+" → "+personName(author)+" (PR #"+(p||m).n+")")}}
+   else if(!asg&&!unknownAsg){const author=ghPerson((p||m||{}).user);if(author&&s.o!==author&&(!s.o||!HUMANS(s.o))){set(s,{o:author,oPrev:s.o||""});msg.push(s.t+" → "+personName(author)+" (PR #"+(p||m).n+")")}}
    if(s.p>=100)continue;
    // 3) Work state from open pull requests: draft = in Arbeit, ready = zur Prüfung. Manual states win.
    const mine=!s.st||(s.ghSt&&s.st===s.ghSt);
@@ -750,24 +794,27 @@ async function loadLive(force){
  if(!useRemote()||liveBusy)return;if(!force&&Date.now()-(live.at||0)<280000)return;liveBusy=true;
  const err={};const part=async(k,fn)=>{try{await fn()}catch(e){err[k]=e.message}};
  await Promise.all([
-  part("issues",async()=>{const map={};for(let pg=1;pg<=10;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&page="+pg);
-    for(const it of j)map[String(it.number)]={n:it.number,state:it.state,title:it.title,pr:!!it.pull_request,labels:(it.labels||[]).map(l=>l.name),user:it.user&&it.user.login,upd:it.updated_at,created:it.created_at,closed:it.closed_at,reason:it.state_reason||"",assg:(it.assignees||[]).map(a=>a.login),ck:ghChecklist(it.body),xr:issueRefs(it.title,it.body)};if(j.length<100)break}
-   live.issues=map}),
+  // 2.7: full list once a day, otherwise only what changed since the last load (GitHub "since").
+  part("issues",async()=>{const have=Object.keys(live.issues||{}).length,full=!have||!live.issFull||Date.now()-live.issFull>864e5||Object.values(live.issues).some(i=>i.pr&&i.merged===undefined);
+   const t0=Date.now(),since=full?"":"&since="+encodeURIComponent(new Date((live.issSince||0)-600000).toISOString());const map=full?{}:Object.assign({},live.issues);
+   for(let pg=1;pg<=30;pg++){const j=await getJSON("/issues?state=all&per_page=100&sort=updated&direction=desc"+since+"&page="+pg);
+    for(const it of j)map[String(it.number)]=issueRec(it);if(j.length<100)break}
+   live.issues=map;live.issSince=t0;if(full)live.issFull=t0}),
   part("prs",async()=>{const j=await getJSON("/pulls?state=open&per_page=100");live.prs=j.map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,draft:p.draft,created:p.created_at,upd:p.updated_at,branch:p.head&&p.head.ref,labels:(p.labels||[]).map(l=>l.name),refs:prRefs(p)}))}),
   part("merged",async()=>{const j=await getJSON("/pulls?state=closed&sort=updated&direction=desc&per_page=40");live.merged=j.filter(p=>p.merged_at).map(p=>({n:p.number,title:p.title,user:p.user&&p.user.login,at:p.merged_at,branch:p.head&&p.head.ref,refs:prRefs(p)}))}),
   part("runs",async()=>{const j=await getJSON("/actions/runs?branch=main&per_page=8");live.runs=(j.workflow_runs||[]).map(r=>({id:r.id,name:r.name,status:r.status,concl:r.conclusion,at:r.created_at,sha:(r.head_sha||"").slice(0,7),url:r.html_url,ev:r.event}))}),
-  part("artifacts",async()=>{const js=await Promise.all(["wollhorn-windows","wollhorn-linux"].map(n=>getJSON("/actions/artifacts?per_page=100&name="+n)));live.artifacts=js.flatMap(j=>j.artifacts||[]).sort((p,q)=>(q.created_at||"").localeCompare(p.created_at||"")).filter(a=>!a.expired).map(a=>({name:a.name,at:a.created_at,run:a.workflow_run&&a.workflow_run.id,branch:a.workflow_run&&a.workflow_run.head_branch,sha:a.workflow_run&&(a.workflow_run.head_sha||"").slice(0,7),size:a.size_in_bytes}))}),
+  // 2.7: build names are discovered (windows/linux, with or without "-test"), then each name is listed on its own,
+  // so main builds are found behind many newer artifacts of other branches.
+  part("artifacts",async()=>{const j0=await getJSON("/actions/artifacts?per_page=100");const names=new Set(live.artNames||[]);for(const a of j0.artifacts||[])if(TL.artifactKind(a.name))names.add(a.name);
+   const js=await Promise.all([...names].map(n=>getJSON("/actions/artifacts?per_page=100&name="+encodeURIComponent(n))));live.artNames=[...names];
+   const seen=new Set();live.artifacts=js.flatMap(j=>j.artifacts||[]).filter(a=>!a.expired&&!seen.has(a.id||a.name+a.created_at)&&seen.add(a.id||a.name+a.created_at)).sort((p,q)=>(q.created_at||"").localeCompare(p.created_at||"")).map(a=>{const k=TL.artifactKind(a.name)||{};return{name:a.name,os:k.os||"",test:!!k.test,at:a.created_at,run:a.workflow_run&&a.workflow_run.id,branch:a.workflow_run&&a.workflow_run.head_branch,sha:a.workflow_run&&(a.workflow_run.head_sha||"").slice(0,7),size:a.size_in_bytes}})}),
   part("commits",async()=>{const j=await getJSON("/commits?sha=main&per_page=12");live.commits=j.map(c=>({sha:c.sha.slice(0,7),msg:(c.commit.message||"").split("\n")[0],at:c.commit.committer&&c.commit.committer.date,who:(c.author&&c.author.login)||(c.commit.author&&c.commit.author.name)}))}),
-  part("status",async()=>{live.status=await getText("docs/STATUS.md")}),
-  part("decisions",async()=>{live.decisions=parseDecisions(await getText("docs/DECISIONS.md"))}),
+  part("docs",loadDocs),
   part("version",async()=>{let v="";if(PUBLIC_BUILD){const r=await fetch("version.txt?_="+Date.now(),{cache:"no-store"});if(r.ok)v=(await r.text()).trim()}else v=(await getText("tools/tracker/version.txt")).trim();
    const num=x=>x.split(".").map(n=>+n||0),cmp=(p,q)=>{p=num(p);q=num(q);for(let i=0;i<3;i++){if((p[i]||0)!==(q[i]||0))return(p[i]||0)-(q[i]||0)}return 0};newVersion=(/^\d+\.\d+\.\d+$/.test(v)&&cmp(v,TRACKER_VERSION)>0)?v:null})
  ]);
  live.err=err;live.at=Date.now();liveFetched=live.at;liveBusy=false;saveLive();try{autoImportIssues()}catch(e){console.warn("issue import",e)}try{ghSync()}catch(e){console.warn("github sync",e)}renderSafe();
 }
-function parseDecisions(md){
- const rows=md.split("\n").filter(l=>/^\|\s*[DV]-\d+/.test(l)).map(l=>l.split("|").slice(1,-1).map(c=>c.trim()));
- return rows.slice(0,80).map(c=>({id:c[0],date:c[1],text:c[2],why:c[3],by:c[c.length-1]}))}
 function mdInline(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')}
 function statusSection(md){if(!md)return"";const m=md.split(/\n## /);const sec=m.find(x=>/^Aktuell/.test(x))||"";
  return sec.split("\n").slice(1).filter(l=>l.trim().startsWith("- ")).map(l=>`<li>${mdInline(l.trim().slice(2))}</li>`).join("")}
@@ -938,7 +985,7 @@ function attention(){
  const ci=(live.runs||[]).find(r=>r.status==="completed");if(ci&&ci.concl&&ci.concl!=="success")add("CI","var(--alm)",`CI auf main: ${ci.concl==="failure"?"fehlgeschlagen":ci.concl}`,`Lauf vom ${timeDE(ci.at)} (${ci.sha}). <a href="${esc(ci.url)}" target="_blank" rel="noopener">Lauf öffnen</a>`);
  const late=subs.filter(x=>x.s.due&&x.s.p<100&&daysTo(x.s.due)<0).sort((a,b)=>a.s.due.localeCompare(b.s.due));if(late.length)add("⏰","var(--alm)",`${late.length} überfällig`,"Termin verschieben oder abschließen.",late.slice(0,4));
  const bl=subs.filter(x=>x.s.st==="blocked"&&x.s.p<100);if(bl.length)add("■","var(--alm)",`${bl.length} blockiert`,"Wer kann die Blockade lösen?",bl.slice(0,4));
- const nj=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&i.labels.includes("needs:joshua"));if(nj.length)add("J","#b5762a",`${nj.length} Issues warten auf Joshua`,nj.slice(0,4).map(i=>`<a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)}`).join("<br>"));
+ for(const g of needsGroups()){const pc=person(g.p.k);add(esc((g.p.n||"?")[0]),pc.c||"#b5762a",`${g.items.length} ${g.items.length===1?"Issue wartet":"Issues warten"} auf ${esc(g.p.n)}`,g.items.slice(0,4).map(i=>`<a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)}`).join("<br>"))}
  const bugs=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&(i.labels.includes("P0")||i.labels.includes("P1")));if(bugs.length)add("P","var(--alm)",`${bugs.length} offene P0/P1`,bugs.slice(0,4).map(i=>`<a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)}`).join("<br>"));
  const rv=subs.filter(x=>stateOf(x.s)==="review");if(rv.length)add("✓","var(--enzian)",`${rv.length} warten auf Prüfung`,"Jemand anderes schaut drüber und meldet fertig.",rv.slice(0,4));
  const stale=subs.filter(x=>isActive(x.s)&&x.s.stAt&&daysTo(x.s.stAt)<=-5);if(stale.length)add("…","#b07d14",`${stale.length} seit über 5 Tagen „in Arbeit“`,"Noch aktiv? Sonst pausieren oder Hilfe holen.",stale.slice(0,4));
@@ -947,7 +994,11 @@ function attention(){
  const free=subs.filter(x=>x.s.prio==="M"&&!x.s.o&&x.s.p<100&&x.s.due&&daysTo(x.s.due)<=7);if(free.length)add("?","#6f7d7a",`${free.length} fällige Must-Aufgaben ohne Person`,"Jemand muss sie übernehmen.",free.slice(0,4));
  if(newVersion)add("↻","var(--enzian)",`Neue Tracker-Version ${esc(newVersion)}`,PUBLIC_BUILD?"Seite neu laden (Strg+F5, am Handy neu öffnen). Eure Daten bleiben.":"Datei tools/tracker/index.html neu laden. Eure Daten bleiben.");
  return out}
-function latestBuild(){const a=(live.artifacts||[]).filter(x=>/windows/i.test(x.name)&&x.branch==="main").sort((p,q)=>q.at.localeCompare(p.at));return a[0]||null}
+// 2.7: "needs:<name>" labels, mapped to people by name or board alias. -> [{p, items}]
+function needsGroups(){const g={};for(const i of Object.values(live.issues||{})){if(i.state!=="open"||i.pr)continue;
+ for(const l of i.labels||[]){const t=TL.needsTarget(l,people());if(!t)continue;const key=t.k||t.n;(g[key]||(g[key]={p:t,label:l,items:[]})).items.push(i)}}
+ return Object.values(g).sort((a,b)=>b.items.length-a.items.length)}
+function latestBuild(){const a=(live.artifacts||[]).filter(x=>(x.os?x.os==="windows":/windows/i.test(x.name))&&x.branch==="main").sort((p,q)=>q.at.localeCompare(p.at));return a[0]||null}
 
 const pagehead=(t,p,acts)=>`<div class="pagehead"><div><h1>${t}</h1><p>${p}</p></div><span class="sp"></span>${acts||""}</div>`;
 const KEYS=()=>`<div class="keys"><span>Stand:</span>${["open","started","doing","review","blocked","done"].map(k=>`<span class="st st-${k}">${STATES[k].l}</span>`).join("")}<span style="margin-left:8px">Im Spiel:</span>${IG_ORDER.map(k=>`<span class="ig ig-${k}" title="${esc(IG[k].l)}">${esc(IG[k].s)}</span>`).join("")}</div>`;
@@ -959,7 +1010,7 @@ function tabStart(){
  const stop=ms.find(m=>/inhaltsstopp/i.test(m.t));
  const h=data.history;let pace="";if(h.length>1){const f=h[0],l=h[h.length-1],dd=Math.max(1,daysTo(l.d)-daysTo(f.d));pace=`Tempo ${((l.must-f.must)/dd).toFixed(1)} %/Tag, nötig ${dl>0?((100-l.must)/dl).toFixed(1):"–"} %/Tag`}else pace=dl>0?`nötig: ${((100-must.pct)/dl).toFixed(1)} %/Tag bis Release`:"";
  const blkOpen=subs.filter(s=>s.blk&&s.p<100).length,late=subs.filter(s=>s.due&&s.p<100&&daysTo(s.due)<0).length,act=subs.filter(isActive).length;
- const nj=Object.values(live.issues||{}).filter(i=>i.state==="open"&&!i.pr&&i.labels.includes("needs:joshua")).length;
+ const ng=needsGroups(),nj=ng.reduce((a,g)=>a+g.items.length,0);
  const att=attention();
  const humans=people().filter(p=>p.k);
  const nowHtml=humans.map(p=>{const mine=[...eachSub(data)].filter(x=>x.s.o===p.k&&isActive(x.s));
@@ -969,7 +1020,7 @@ function tabStart(){
    ${mine.length?mine.map(x=>`<div class="li rowlink" data-goto-sub="${x.s.id}" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="tt">${esc(x.s.t)}</span><span class="pv">${x.s.p}%</span><span class="note">${x.s.stAt?"seit "+fmtD(x.s.stAt):""}</span></div>`).join(""):`<div class="note">${HUMANS(p.k)?"arbeitet gerade an nichts Eingetragenem":""}</div>`}</div></div>`}).join("");
  const seen=prevSeen||"";const nNew=(data.log||[]).filter(e=>seen&&e.at>seen&&e.by!==personName(me())).length;
  const feed=[...(data.log||[]).slice(0,14).map(e=>({at:e.at,h:`<b>${esc(e.by)}</b> ${esc(e.m)}`,mine:e.by===personName(me())})),...(live.merged||[]).slice(0,8).map(p=>({at:p.at,h:`PR <a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener">#${p.n}</a> gemergt: ${esc(p.title)}`}))].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,14);
- const st=statusSection(live.status);
+ const st=statusSection(statusMd);
  const areas=data.areas.map(a=>{const ss=a.tasks.flatMap(t=>t.subs),g=aggSubs(ss),gi=aggIg(ss);
   return `<div class="arow rowlink" data-goto-area="${a.id}"><span class="tt" style="font-weight:400">${esc(a.t)}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span>${gi.cnt?`<div class="bar"><i style="width:${gi.pct}%;background:var(--ok)"></i></div><span class="pv">${gi.pct.toFixed(0)}%</span>`:`<span class="note">–</span><span></span>`}</div>`}).join("");
  return `
@@ -981,7 +1032,7 @@ function tabStart(){
   <div class="kpi" data-go="tasks" data-f='{"blk":true,"stat":"notdone"}'><div class="l">Release-Blocker offen</div><div class="v ${blkOpen?"bad-c":"ok-c"}">${blkOpen}</div><div class="s">von ${subs.filter(s=>s.blk).length} markierten</div></div>
   <div class="kpi" data-go="tasks" data-f='{"stat":"late"}'><div class="l">Überfällig</div><div class="v ${late?"bad-c":""}">${late}</div><div class="s">Teilaufgaben mit Termin</div></div>
   <div class="kpi" data-go="team"><div class="l">Gerade in Arbeit</div><div class="v">${act}</div><div class="s">${all.n} Teilaufgaben, ${subs.filter(s=>s.p>=100&&!s.drop).length} fertig</div></div>
-  <div class="kpi" data-go="github"><div class="l">Wartet auf Joshua</div><div class="v ${nj?"warn-c":""}">${live.at?nj:"–"}</div><div class="s">${live.at?"Issues mit needs:joshua":"GitHub noch nicht geladen"}</div></div>
+  <div class="kpi" data-go="github"><div class="l">Wartet auf jemanden</div><div class="v ${nj?"warn-c":""}">${live.at?nj:"–"}</div><div class="s">${live.at?(ng.length?ng.map(g=>esc(g.p.n)+" "+g.items.length).join(", "):"Issues mit needs:…-Label"):"GitHub noch nicht geladen"}</div></div>
  </section>
  <section class="grid g21">
   <div class="panel"><div class="ph"><h2>Braucht Aufmerksamkeit</h2><span class="note">${att.length?att.length+" Punkte":""}</span></div>
@@ -1101,7 +1152,7 @@ function tabGame(){
  const gaps=[...eachSub(data)].filter(x=>rated(x.s)&&IG[x.s.ig].v===0&&x.s.p>=50).sort((p,q)=>q.s.p-p.s.p);
  const mustOpen=subs.filter(s=>s.prio==="M"&&rated(s)&&s.ig!=="ok");const by={};for(const s of mustOpen)by[s.ig]=(by[s.ig]||0)+1;
  const builds=(data.builds||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
- const arts=(live.artifacts||[]).filter(a=>a.branch==="main"&&/windows|linux/i.test(a.name)).slice(0,4);
+ const arts=(live.artifacts||[]).filter(a=>(a.branch==="main"||a.test)&&(a.os||/windows|linux/i.test(a.name))).slice(0,6);
  return pagehead("Spielstand","Was ist im Spiel wirklich testbar, und was gibt es nur als Konzept oder Code? Nach jedem Spieleabend: Playtest eintragen und „Im Spiel“ der getesteten Punkte anpassen.",`<button class="btn pri ro-hide" data-act="addBuild">Playtest eintragen</button>`)+`
  <section class="panel"><div class="ph"><h2>Konzept gegen Spiel</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="igDone">Ingame-Prüfung neu eintragen</button></div>
   <div class="note" style="margin-bottom:10px">Fortschritt % ist der Arbeitsstand. „Im Spiel“ sagt, was man in der exe testen kann. ${ig.at?`Letzte Prüfung: <b>${esc(fmtDY(ig.at))}</b> von ${esc(ig.by||"?")} gegen ${esc(ig.ref||ig.sha||"")}. ${esc(ig.how||"")}`:"Noch nicht geprüft."}
@@ -1198,7 +1249,7 @@ function tabGithub(){
  const age=ts=>{const d=-daysTo(ts);return d<=0?"heute":d===1?"1 Tag":d+" Tage"};
  const prs=(live.prs||[]).slice().sort((a,b)=>a.created.localeCompare(b.created));
  const merged=(live.merged||[]).filter(p=>daysTo(p.at)>=-7);
- const labs=[["needs:joshua","wartet auf Joshua"],["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
+ const labs=[...needsGroups().map(g=>[g.label,"wartet auf "+g.p.n]),["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
  const list=arr=>arr.map(i=>`<div class="small"><a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)} <span class="note">${esc(ago(i.upd))}</span>${subByIss[i.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[i.n].s.id}">im Tracker</button>`:""}</div>`).join("");
  const mis=[...eachSub(data)].filter(x=>ghMismatch(x.s));
  const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Widersprüche zu GitHub (${mis.length})</h2><div class="note">Der Tracker entscheidet selbst: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein erledigtes Issue setzt alle verknüpften Aufgaben auf fertig, ein als „nicht geplant“ geschlossenes Issue auf verworfen (zählt nicht im Fortschritt). Hier steht nur, wo jemand eine Aufgabe trotz geschlossenem Issue wieder geöffnet hat.</div>
@@ -1217,8 +1268,8 @@ function tabGithub(){
   <div class="panel"><h2>Gemergt in den letzten 7 Tagen</h2>${errNote("merged")}<div class="rows" style="max-height:420px;overflow:auto">${merged.map(p=>`<div class="small"><a href="${ghUrl("/pull/"+p.n)}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)} <span class="note">${esc(timeDE(p.at))}</span></div>`).join("")||`<div class="empty">keine</div>`}</div></div>
  </section>
  <section class="grid g3" style="margin-top:16px">
-  <div class="panel"><h2>Issues nach Label</h2>${errNote("issues")}${labs.map(([l,n])=>`<div class="load"><span>${esc(n)}</span><div class="bar"><i style="width:${openI.length?cnt(l)/openI.length*100:0}%;background:${l==="P0"||l==="P1"||l==="bug"?"var(--alm)":l==="needs:joshua"?"#b5762a":"var(--loden)"}"></i></div><a class="small" href="${ghUrl("/issues?q="+encodeURIComponent("is:issue is:open label:"+l))}" target="_blank" rel="noopener">${cnt(l)} offen</a></div>`).join("")}</div>
-  <div class="panel"><h2>Wartet auf Joshua</h2><div class="rows">${list(openI.filter(i=>i.labels.includes("needs:joshua")))||`<div class="empty">nichts</div>`}</div></div>
+  <div class="panel"><h2>Issues nach Label</h2>${errNote("issues")}${labs.map(([l,n])=>`<div class="load"><span>${esc(n)}</span><div class="bar"><i style="width:${openI.length?cnt(l)/openI.length*100:0}%;background:${l==="P0"||l==="P1"||l==="bug"?"var(--alm)":/^needs:/.test(l)?"#b5762a":"var(--loden)"}"></i></div><a class="small" href="${ghUrl("/issues?q="+encodeURIComponent("is:issue is:open label:"+l))}" target="_blank" rel="noopener">${cnt(l)} offen</a></div>`).join("")}</div>
+  ${needsGroups().map(g=>`<div class="panel"><h2>Wartet auf ${esc(g.p.n)}</h2><div class="rows">${list(g.items)}</div></div>`).join("")}
   <div class="panel"><h2>P0, P1 und Bugs</h2><div class="rows">${list(openI.filter(i=>["P0","P1","bug"].some(l=>i.labels.includes(l))))||`<div class="empty">nichts</div>`}</div></div>
  </section>
  <section class="grid g2" style="margin-top:16px">
@@ -1232,9 +1283,9 @@ function tabRoom(){
  const ex=(data.expenses||[]).slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));const sum=ex.reduce((n,e)=>n+(+e.amt||0),0);const budget=+data.meta.budget||0;
  const byP={};for(const e of ex)byP[e.by||""]=(byP[e.by||""]||0)+(+e.amt||0);
  const exF=ui.expCat?ex.filter(e=>expCat(e)===ui.expCat):ex;
- const dec=live.decisions||[];const dD=dec.filter(d=>d.id.startsWith("D-")).slice(0,8),dV=dec.filter(d=>d.id.startsWith("V-"));
+ const dec=decisions;const dD=dec.filter(d=>d.id.startsWith("D-")).slice(0,8),dV=dec.filter(d=>d.id.startsWith("V-"));
  const links=(data.links||[]).length?data.links:[];
- const defLinks=[["Repo",ghUrl("")],["Issues",ghUrl("/issues")],["Pull Requests",ghUrl("/pulls")],["Actions und Builds",ghUrl("/actions")],["Tracker (Web)","https://bastiii96.github.io/wollhorn-tracker/"],["Steamworks","https://partner.steamgames.com/"]];
+ const defLinks=[["Repo",ghUrl("")],["Issues",ghUrl("/issues")],["Pull Requests",ghUrl("/pulls")],["Actions und Builds",ghUrl("/actions")],...(location.protocol.startsWith("http")?[["Tracker (Web)",location.origin+location.pathname]]:[]),["Steamworks","https://partner.steamgames.com/"]];
  return pagehead("Team-Raum","Organisation rund ums Projekt: nächstes Treffen und Themen, Entscheidungen, Ausgaben, Links, Projektdaten.",`<button class="btn ro-hide" data-act="editProject">Projekt ändern</button>`)+`
  <section class="grid g2">
   <div class="panel"><div class="ph"><h2>Nächstes Treffen</h2><span class="sp"></span><button class="btn sm ro-hide" data-act="editMeeting">ändern</button></div>
@@ -1310,8 +1361,9 @@ function render(){
  const badge={start:att?`<span class="cnt ${attention().some(x=>x.col==="var(--alm)")?"bad":""}">${att}</span>`:"",mine:act?`<span class="cnt">${act}</span>`:"",github:(live.prs||[]).length?`<span class="cnt">${live.prs.length}</span>`:"",ideas:(data.ideas||[]).filter(i=>(i.st||"new")==="new").length?`<span class="cnt">${data.ideas.filter(i=>(i.st||"new")==="new").length}</span>`:""};
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${l}${badge[k]||""}</a>`).join("");
  $("#hTitle").textContent=data.meta.title||"Projekt-Tracker";document.title=(data.meta.title?data.meta.title+" – ":"")+"Projekt-Tracker";
- $("#hSub").textContent=data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker";
- const sel=$("#meSel");sel.innerHTML=people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
+ $("#hSub").textContent=(data.meta.updated?"geändert "+ago(data.meta.updated)+" von "+(data.meta.updatedBy||"?"):"Projekt-Tracker")+(live.at?" · GitHub abgeglichen "+ago(new Date(live.at).toISOString()):"");
+ const sel=$("#meSel"),known=people().some(p=>p.k&&p.k===cfg.user);sel.innerHTML=(known?"":`<option value="" selected>– wählen –</option>`)+people().filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
+ const who=$("#who");if(who)who.innerHTML=!known&&remoteOK&&people().some(p=>p.k)?`<div class="banner"><b>Wer bist du?</b> Bitte oben bei „Ich bin“ deinen Namen wählen, damit Änderungen mit deinem Namen gespeichert werden.</div>`:"";
  const fn={start:tabStart,mine:tabMine,tasks:tabTasks,game:tabGame,plan:tabPlan,team:tabTeam,ideas:tabIdeas,github:tabGithub,room:tabRoom}[tab];
  $("#view").innerHTML=fn();
  $("#ftBranch").textContent=cfg.branch;$("#ftVer").textContent=TRACKER_VERSION;
@@ -1360,9 +1412,10 @@ async function editPerson(k){
  const p=person(k);const own=[...eachSub(data)].filter(x=>(x.s.o||"")===k).length;
  const r=await ask(p.n,[{label:"Status: woran gerade",value:p.focus||""},{label:"Rolle",value:p.role||""},{label:"Zeit pro Woche (Stunden)",value:p.hours||""},{label:"Abwesend (z. B. „bis 08.12.“), leer = da",value:p.away||""},
   {label:"Name",value:p.n,required:true},{label:"Farbe",type:"color",value:p.c||"#2d5a4a"},{label:"Art",options:[["0","Mensch"],["1","Claude-Projekt / Agent"]],value:isAgent(k)?"1":"0"},
-  {label:own?`Entfernen (geht nicht: ${own} Teilaufgaben eingetragen)`:"Person entfernen?",options:own?[["0","nein"]]:[["0","nein"],["1","ja, entfernen"]],value:"0"}],"Speichern");if(!r)return;
+  {label:own?`Entfernen (geht nicht: ${own} Teilaufgaben eingetragen)`:"Person entfernen?",options:own?[["0","nein"]]:[["0","nein"],["1","ja, entfernen"]],value:"0"},
+  {label:"GitHub-Login (für Zuständigkeit und PRs)",value:p.gh||""},{label:"Kürzel auf dem Brett (z. B. basti), mehrere mit Komma",value:(p.alias||[]).join(", ")}],"Speichern");if(!r)return;
  if(r[7]==="1"){if(await confirmBox(`${p.n} aus dem Team entfernen?`,"Entfernen"))commit({k:"pdel",p:k},`Person entfernt: ${p.n}`);return}
- const f={focus:r[0],role:r[1],hours:r[2],away:r[3],n:r[4]||p.n,c:r[5]||p.c,agent:r[6]==="1"};if(f.focus!==(p.focus||""))f.focusAt=new Date().toISOString();
+ const f={focus:r[0],role:r[1],hours:r[2],away:r[3],n:r[4]||p.n,c:r[5]||p.c,agent:r[6]==="1",gh:(r[8]||"").trim().replace(/^@/,""),alias:(r[9]||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean)};if(f.focus!==(p.focus||""))f.focusAt=new Date().toISOString();
  commit({k:"pset",p:k,f},`${f.n}: Angaben aktualisiert`)}
 async function addPerson(){
  const r=await ask("Person hinzufügen",[{label:"Name",required:true},{label:"Kürzel (1–2 Buchstaben, eindeutig)",required:true},{label:"Farbe",type:"color",value:"#8a5a9e"},{label:"Rolle",value:""},{label:"Art",options:[["0","Mensch"],["1","Claude-Projekt / Agent"]],value:"0"}],"Hinzufügen");if(!r)return;
@@ -1481,7 +1534,7 @@ document.addEventListener("click",async e=>{
   case"editBudget":{const r=await ask("Budget gesamt",[{label:"Betrag in €",im:"decimal",value:data.meta.budget||""}],"Speichern");if(!r)return;const v=Math.round(parseFloat(String(r[0]).replace(",","."))||0);commit({k:"meta",f:{budget:v}},"Budget: "+eur(v));break}
   case"addLink":{const r=await ask("Link hinzufügen",[{label:"Titel",required:true},{label:"Adresse (https://…)",required:true}],"Hinzufügen");if(!r||!/^https?:\/\//.test(r[1]))return;commit({k:"add",coll:"links",item:{id:uid(),t:r[0],url:r[1]}},"Link: "+r[0]);break}
   case"liveNow":loadLive(true);toast("GitHub wird geladen …");break;
-  case"export":{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="wollhorn-tracker-"+todayISO()+".json";a.click();break}
+  case"export":{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));a.download="tracker-"+todayISO()+".json";a.click();break}
  }
 });
 document.addEventListener("change",e=>{
@@ -1508,7 +1561,7 @@ if(window.matchMedia)matchMedia("(prefers-color-scheme: dark)").addEventListener
 $("#bSync").onclick=()=>{if(useRemote()){loadRemote();loadLive(true)}else openSettings()};
 
 // Settings
-function openSettings(){const ppl=(data&&data.people)||DEFAULT_PEOPLE;$("#sUser").innerHTML=ppl.filter(p=>p.k).map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
+function openSettings(){const ppl=((data&&data.people)||DEFAULT_PEOPLE).filter(p=>p.k);$("#sUser").innerHTML=(ppl.some(p=>p.k===cfg.user)?"":`<option value="">${ppl.length?"– wählen –":"nach dem ersten Laden oben wählen"}</option>`)+ppl.map(p=>`<option value="${esc(p.k)}" ${p.k===cfg.user?"selected":""}>${esc(p.n)}</option>`).join("");
  $("#sTok").value=cfg.token;$("#sRepo").value=cfg.repo;$("#sBranch").value=cfg.branch;$("#sPath").value=cfg.path;$("#sPoll").value=cfg.poll;$("#sMsg").textContent="";$("#dSet").showModal()}
 function readSettings(){return{user:$("#sUser").value,token:$("#sTok").value.trim(),repo:$("#sRepo").value.trim(),branch:$("#sBranch").value.trim(),path:$("#sPath").value.trim().replace(/^\//,""),poll:+$("#sPoll").value||0}}
 $("#bSet").onclick=openSettings;
@@ -1525,13 +1578,14 @@ $("#setForm").addEventListener("submit",e=>{if(e.submitter&&e.submitter.value===
 (function init(){
  applyTheme();const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))ui.tab=h;
  if(VIEW_ONLY){document.body.classList.add("view");data=SNAPSHOT||buildSeed();normalize();render();setPill("Ansicht","");
-  showBanner(`Nur-Ansicht mit dem Stand vom ${esc(new Date(data.meta.updated||Date.now()).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}. Bearbeitet und live: <a href="https://bastiii96.github.io/wollhorn-tracker/" target="_blank" rel="noopener">Tracker im Web</a>.`);return}
+  showBanner(`Nur-Ansicht mit dem Stand vom ${esc(new Date(data.meta.updated||Date.now()).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}. Bearbeitet und live: im Tracker mit eigenem Token.`);return}
  try{data=JSON.parse(lsGet(LS.data)||"null")}catch(e){data=null}
+ try{deriveDocs()}catch(e){console.warn("docs",e)}
  if(!data||!data.areas||data.schema!==3)data=buildSeed();
  normalize();snapshot(data);
  if(useRemote()){restorePending();render();loadRemote();loadLive(true);startPoll();setInterval(()=>{if(!document.hidden)loadLive()},300000)}
  else if(PUBLIC_BUILD){document.body.classList.add("view");data=emptyData();render();setPill("nicht verbunden","warn");$("#bSet").classList.remove("ro-hide");
-  showBanner(`<b>Einmal einrichten:</b> Einstellungen öffnen, Namen wählen, GitHub-Token einfügen, Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
+  showBanner(`<b>Einmal einrichten:</b> Einstellungen öffnen, Namen wählen, GitHub-Token einfügen, Speichern. Danach lädt der Tracker die Live-Daten aus dem privaten Repo. Ohne Token zeigt diese Seite nichts, auch keine Namen. <button class="btn sm pri" onclick="openSettings()">Einstellungen</button>`);openSettings()}
  else{render();setPill("lokal, nicht geteilt","warn");showBanner(`Dieser Stand ist nur in deinem Browser. Damit alle denselben Stand sehen: <button class="btn sm pri" onclick="openSettings()">GitHub verbinden</button>`)}
  document.addEventListener("visibilitychange",()=>{if(document.hidden){markSeen();return}if(useRemote()){if(pending.length)sync();else loadRemote();loadLive()}});
 })();
