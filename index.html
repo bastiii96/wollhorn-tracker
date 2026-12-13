@@ -384,7 +384,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.10.0";
+const TRACKER_VERSION="2.11.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps","market","rivals","mktplan","wish","fests"];
@@ -710,12 +710,17 @@ function learnLogins(){
  commit(ops,"GitHub-Logins zugeordnet: "+got.map(([k,l])=>personName(k)+" = "+l).join(", "))}
 // Issues a pull request works on: branch "<lane>/<nr>-name" and "closes/fixes/refs #nr" in title or body.
 function prRefs(p){const r=new Set();const m=/^[a-z]+\/(\d+)[-_]/i.exec((p.head&&p.head.ref)||"");if(m)r.add(m[1]);
+ // 2.10.1: a trailing "(#123)" in the title counts as reference, too (PRs written without "Closes").
+ const tm=/\(#(\d+)\)\s*$/.exec(p.title||"");if(tm)r.add(tm[1]);
  const txt=(p.title||"")+"\n"+(p.body||"");for(const x of txt.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+#(\d+)/gi))r.add(x[1]);return[...r]}
 const ghIssState=i=>i.state==="closed"?(i.reason==="not_planned"?"x":"c"):"o";
 // Where tracker and GitHub disagree and nobody confirmed it yet (shown as a review list).
 // 2.6.4: closed issues are settled automatically (see ghSync). What is left here is a real contradiction:
 // someone reopened the task by hand although the issue on GitHub is closed.
-function ghMismatch(s){const i=s.iss&&live.issues&&live.issues[s.iss];if(!i||i.pr)return"";const st=ghIssState(i);if(s.ghAck===st)return"";
+function ghMismatch(s){const i=s.iss&&live.issues&&live.issues[s.iss];if(!i)return"";
+ // 2.10.1: a number that is a pull request has no closing event, the task would stay open for good.
+ if(i.pr)return s.p>=100||s.ghAck==="pr"?"":"Nummer #"+s.iss+" ist ein Pull Request"+(i.merged?" (gemergt)":"")+", kein Issue: der Abschluss wird nie erkannt";
+ const st=ghIssState(i);if(s.ghAck===st)return"";
  if(st==="c"&&s.p<100)return"Issue auf GitHub erledigt, Aufgabe hier wieder geöffnet";
  if(st==="x"&&s.p<100)return"Issue auf GitHub verworfen, Aufgabe hier wieder geöffnet";return""}
 // Old open issues that are not in the tracker yet: imported once (2.3 only imports new numbers).
@@ -1362,8 +1367,7 @@ function tabMarket(){
   ${(data.fests||[]).length?`<div class="rows">${sorted("fests",(a,b)=>(a.d||"9").localeCompare(b.d||"9")).map(i=>{const dt=i.d?daysTo(i.d):null;return `<div class="row small"><b style="min-width:180px">${esc(i.t)}</b><span class="note">${i.d?esc(fmtDY(i.d))+(i.e&&i.e!==i.d?" bis "+esc(fmtDY(i.e)):""):"Termin offen"}${dt!=null&&dt>=0?" · in "+dt+" T":""}</span><span class="chip ${i.st==="in"?"good":i.st==="no"?"badr":"mixed"}">${esc(lbl(FEST_STATE,i.st))}</span><span class="tt" style="font-weight:400">${esc(i.note||"")}</span>${ed(i)}</div>`}).join("")}</div>`:`<div class="empty">Noch keine Feste eingetragen.</div>`}</section>
  ${docPanels.length?`<section class="grid g2" style="margin-top:16px">${docPanels.map(([n,t])=>`<details class="panel"><summary><b>${esc(t)}</b> <span class="note">docs/${esc(n)}, nur lesen</span></summary><div style="margin-top:8px">${mdLite(doc(n))}</div><a class="small" href="${ghUrl("/blob/main/docs/"+n)}" target="_blank" rel="noopener">ganze Datei</a></details>`).join("")}</section>`:""}`}
 
-// ================= Tab: Analysen (2.10) =================
-// Plain SVG line chart. series: [{c, pts:[[iso, value]], dash}]
+// Plain SVG line chart (wish list and fest sections). series: [{c, pts:[[iso, value]], dash}]
 function lineChart(series,o){o=o||{};const W=o.w||560,H=o.h||170,L=36,R=8,T=10,B=22;const all=series.flatMap(s=>s.pts);if(!all.length)return`<div class="empty">keine Daten</div>`;
  const ds=all.map(p=>p[0]).sort(),d0=ds[0],d1=ds[ds.length-1];const span=Math.max(1,daysTo(d1)-daysTo(d0));const mx=Math.max(1,o.max||0,...all.map(p=>p[1]));
  const X=d=>L+(daysTo(d)-daysTo(d0))/span*(W-L-R),Y=v=>T+(1-v/mx)*(H-T-B);
@@ -1371,45 +1375,106 @@ function lineChart(series,o){o=o||{};const W=o.w||560,H=o.h||170,L=36,R=8,T=10,B
  g+=`<text x="${L}" y="${H-6}" font-size="10" fill="var(--mute)">${fmtD(d0)}</text><text x="${W-R}" y="${H-6}" font-size="10" text-anchor="end" fill="var(--mute)">${fmtD(d1)}</text>`;
  for(const s of series)if(s.pts.length)g+=`<polyline fill="none" stroke="${s.c}" stroke-width="2" ${s.dash?'stroke-dasharray="4 3"':""} points="${s.pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`;
  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">${g}</svg>`}
-// Grouped weekly bars. rows: [{w:iso, v:{key:n}}], keys: [[key,label,color]]
-function barChart(rows,keys,o){o=o||{};const W=560,H=o.h||170,L=30,B=22,T=10;if(!rows.length)return`<div class="empty">keine Daten</div>`;
- const mx=Math.max(1,...rows.flatMap(r=>keys.map(k=>r.v[k[0]]||0)));const gw=(W-L)/rows.length,bw=Math.max(3,Math.min(18,(gw-6)/keys.length));let g="";
- for(const f of [0,.5,1]){const v=Math.round(mx*f),y=T+(1-v/mx)*(H-T-B);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-4}" y="${y+4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`}
- rows.forEach((r,i)=>{const x0=L+i*gw+(gw-bw*keys.length)/2;keys.forEach(([k,l,c],j)=>{const v=r.v[k]||0,h=v/mx*(H-T-B);g+=`<rect x="${(x0+j*bw).toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"><title>${esc(l)}, Woche ab ${fmtD(r.w)}: ${v}</title></rect>`});
-  if(i%Math.ceil(rows.length/8)===0)g+=`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-6}" font-size="10" text-anchor="middle" fill="var(--mute)">${fmtD(r.w)}</text>`});
- return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">${g}</svg><div class="legend">${keys.map(([k,l,c])=>`<span><b style="background:${c}"></b>${esc(l)}</span>`).join("")}</div>`}
+// ================= Tab: Analysen (2.11) =================
+// 2.11: values per day (switch to week), clean axes (nice steps, ticks on real days, last day always labelled),
+// stacked bars, step line for money, key figures on top. Plain SVG, no library.
+function anScale(v,dec){v=Math.max(v,1);const raw=v/4,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;let st=(f<=1?1:f<=2?2:f<=5?5:10)*p;if(!dec&&st<1)st=1;return{step:st,max:Math.ceil(v/st-1e-9)*st}}
+// keys: [iso] (one per bar or point). series: [{l,c,t:"bar"|"line",v:[n|null],dash,step}]
+function anChart(keys,series,o){o=o||{};const n=keys.length;if(!n||!series.length)return`<div class="empty">keine Daten</div>`;
+ const W=o.w||560,H=o.h||200,L=40,R=o.end?58:12,T=12,B=26,stack=!!o.stack,fmt=o.fmt||(v=>String(Math.round(v*10)/10)),week=!!o.week;
+ const bars=series.filter(x=>x.t==="bar"),lines=series.filter(x=>x.t!=="bar");let top=o.max||0;
+ if(stack){for(let i=0;i<n;i++)top=Math.max(top,bars.reduce((q,x)=>q+(x.v[i]||0),0))}else bars.forEach(x=>x.v.forEach(v=>{top=Math.max(top,v||0)}));
+ lines.forEach(x=>x.v.forEach(v=>{if(v!=null)top=Math.max(top,v)}));if(o.ref)top=Math.max(top,o.ref.v);
+ const sc=anScale(top,o.dec),gw=(W-L-R)/n,X=i=>L+gw*(i+.5),Y=v=>T+(1-v/sc.max)*(H-T-B);let g="";
+ for(let v=0;v<=sc.max+1e-9;v+=sc.step){const y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/><text x="${L-6}" y="${(y+4).toFixed(1)}" font-size="11" text-anchor="end" fill="var(--mute)">${fmt(Math.round(v*100)/100)}</text>`}
+ const k=Math.max(1,Math.ceil(n/(o.ticks||8)));for(let i=n-1;i>=0;i-=k){const x=X(i);g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${H-B}" y2="${H-B+4}" stroke="var(--mute)"/><text x="${x.toFixed(1)}" y="${H-7}" font-size="11" text-anchor="middle" fill="var(--mute)">${fmtD(keys[i])}</text>`}
+ const when=i=>(week?"Woche ab ":"")+fmtD(keys[i]);
+ if(bars.length){const bw=stack?Math.min(26,Math.max(3,gw*.72)):Math.min(18,Math.max(2,(gw-3)/bars.length));
+  for(let i=0;i<n;i++){let acc=0;bars.forEach((x,j)=>{const v=x.v[i]||0;if(!v)return;const h=v/sc.max*(H-T-B),x0=stack?X(i)-bw/2:X(i)-bw*bars.length/2+j*bw,y0=stack?Y(acc+v):H-B-h;if(stack)acc+=v;
+   g+=`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${x.c}"><title>${esc(x.l)}, ${when(i)}: ${fmt(v)}</title></rect>`})}}
+ if(o.ref){const y=Y(o.ref.v);g+=`<line x1="${L}" x2="${W-R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${o.ref.c}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${L+4}" y="${(y-4).toFixed(1)}" font-size="11" fill="${o.ref.c}">${esc(o.ref.l)}</text>`}
+ const ends=[];
+ for(const x of lines){const pts=[];let prev=null;x.v.forEach((v,i)=>{if(v==null)return;if(x.step&&prev!=null)pts.push([X(i),Y(prev)]);pts.push([X(i),Y(v)]);prev=v});if(!pts.length)continue;
+  g+=`<polyline fill="none" stroke="${x.c}" stroke-width="2" stroke-linejoin="round" ${x.dash?'stroke-dasharray="5 4"':""} points="${pts.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}"/>`;
+  if(n<=45&&!x.nodots)x.v.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.6" fill="${x.c}"><title>${esc(x.l)}, ${when(i)}: ${fmt(v)}</title></circle>`});
+  if(o.end){let li=-1;x.v.forEach((v,i)=>{if(v!=null)li=i});if(li>=0&&!x.noend)ends.push({x:X(li)+7,y:Y(x.v[li])+4,c:x.c,t:fmt(x.v[li])+(o.unit||"")})}}
+ ends.sort((p,q)=>p.y-q.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<13)ends[i].y=ends[i-1].y+13;
+ for(const e of ends)g+=`<text x="${e.x.toFixed(1)}" y="${e.y.toFixed(1)}" font-size="12" font-weight="700" fill="${e.c}">${esc(e.t)}</text>`;
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:system-ui,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums" role="img">${g}</svg>`+(o.nolegend?"":`<div class="legend">${series.filter(x=>x.l&&!x.nolegend).map(x=>`<span><b style="background:${x.c}${x.dash?";opacity:.6":""}"></b>${esc(x.l)}</span>`).join("")}</div>`)}
 const weekOf=iso=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return isoOf(d)};
+function anFirstDay(){const c=[];const iss=Object.values(live.issues||{});if(iss.length)c.push(iss.reduce((m,x)=>x.created&&x.created<m?x.created:m,"9999").slice(0,10));
+ if((data.history||[])[0])c.push(data.history[0].d);return c.filter(x=>x&&x<"9999").sort()[0]||TL.addDays(todayISO(),-13)}
 function tabAnalysis(){
- const first=Object.values(live.issues||{}).reduce((m,x)=>x.created&&x.created<m?x.created:m,"9999").slice(0,10);
- const auto=first<"9999"?Math.max(2,Math.min(8,Math.ceil((daysTo(todayISO())-daysTo(first)+1)/7)+1)):8;const weeks=+(ui.anW||auto);const t=todayISO(),from=TL.addDays(weekOf(t),-7*(weeks-1));const days=TL.ghDaily(live.issues||{},from,t);
- const iss=Object.values(live.issues||{});
- const wk={};const W=w=>wk[w]||(wk[w]={w,v:{}});for(let i=0;i<weeks;i++)W(TL.addDays(from,7*i));
- const ppl=people().filter(p=>HUMANS(p.k));
- for(const d of days){const r=W(weekOf(d.d));for(const [login,n] of Object.entries(d.mergedBy||{})){const k=ghPerson(login)||"?";r.v[k]=(r.v[k]||0)+n}}
- for(const x of iss){if(x.pr||!(x.labels||[]).includes("bug"))continue;const c=(x.created||"").slice(0,10),cl=(x.closed||"").slice(0,10);if(c>=from)W(weekOf(c)).v.bIn=(W(weekOf(c)).v.bIn||0)+1;if(x.state==="closed"&&cl>=from)W(weekOf(cl)).v.bOut=(W(weekOf(cl)).v.bOut||0)+1}
- const lead={};for(const x of iss){if(!x.pr||!x.merged||!x.created)continue;const m=x.merged.slice(0,10);if(m<from)continue;(lead[weekOf(m)]=lead[weekOf(m)]||[]).push((Date.parse(x.merged)-Date.parse(x.created))/36e5)}
- const med=a=>{const s=a.slice().sort((p,q)=>p-q);return s.length?s[Math.floor(s.length/2)]:0};
- for(const d of decisions)if(d.iso&&d.iso>=from&&d.id.startsWith("D-"))W(weekOf(d.iso)).v.dec=(W(weekOf(d.iso)).v.dec||0)+1;
- const rows=Object.values(wk).filter(r=>r.w<=t).sort((a,b)=>a.w.localeCompare(b.w));
- const cum=[];let acc=0;for(const e of (data.expenses||[]).slice().filter(e=>e.d).sort((a,b)=>a.d.localeCompare(b.d))){acc+=+e.amt||0;cum.push([e.d,Math.round(acc)])}
- const h=(data.history||[]).filter(x=>x.d>=from);
- const leadPts=rows.filter(r=>lead[r.w]).map(r=>[r.w,Math.round(med(lead[r.w])*10)/10]);
- const pc=["var(--loden)","#d9822b","#5a6fb0","#8a5a9e","#4f9a8e"];
- return pagehead("Analysen","Verläufe aus GitHub und den Tracker-Daten. Alles wird beim Öffnen neu berechnet.",`<select id="anW">${[...new Set([auto,4,8,12,26])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===weeks?"selected":""}>letzte ${n} Wochen</option>`).join("")}</select>`)+`
+ const t=todayISO(),first=anFirstDay(),gran=ui.anG==="w"?"w":"d",rng=ui.anR===undefined?28:+ui.anR;
+ let from=rng?TL.addDays(t,-(rng-1)):first;if(from<first)from=first;if(gran==="w")from=weekOf(from);
+ const D=TL.ghDaily(live.issues||{},from,t),keyOf=gran==="w"?weekOf:(d=>d),bk=[...new Set(D.map(x=>keyOf(x.d)))],bi={};bk.forEach((k,i)=>bi[k]=i);
+ const sumBy=f=>{const a=bk.map(()=>0);D.forEach(x=>{a[bi[keyOf(x.d)]]+=f(x)||0});return a},lastBy=f=>{const a=bk.map(()=>null);D.forEach(x=>{a[bi[keyOf(x.d)]]=f(x)});return a};
+ const ppl=people().filter(p=>HUMANS(p.k)),pc=["var(--loden)","#d9822b","#5a6fb0","#8a5a9e","#4f9a8e"],col=(p,i)=>p.c||pc[i%pc.length];
+ const week=gran==="w",per=week?"je Woche":"je Tag";
+ // merged PRs per person
+ const mp=x=>{const r={};for(const [login,n] of Object.entries(x.mergedBy||{})){const k=ghPerson(login)||"?";r[k]=(r[k]||0)+n}return r};
+ const mergedSeries=[...ppl.map((p,i)=>({l:p.n,c:col(p,i),t:"bar",v:sumBy(x=>mp(x)[p.k])})),{l:"andere",c:"#9aa6a0",t:"bar",v:sumBy(x=>mp(x)["?"])}].filter(x=>x.v.some(Boolean));
+ // bugs in/out and lead time
+ const iss=Object.values(live.issues||{}),bin={},bout={},lead={};
+ for(const x of iss){if(x.pr){if(x.merged&&x.created&&x.merged.slice(0,10)>=from){const k=keyOf(x.merged.slice(0,10));(lead[k]=lead[k]||[]).push((Date.parse(x.merged)-Date.parse(x.created))/36e5)}continue}
+  if(!(x.labels||[]).includes("bug"))continue;const c=(x.created||"").slice(0,10),cl=(x.closed||"").slice(0,10);if(c>=from)bin[c]=(bin[c]||0)+1;if(x.state==="closed"&&cl>=from)bout[cl]=(bout[cl]||0)+1}
+ const med=a=>{const q=a.slice().sort((u,v)=>u-v),m=Math.floor(q.length/2);return q.length%2?q[m]:(q[m-1]+q[m])/2},r1=v=>Math.round(v*10)/10;
+ const leadMed=bk.map(k=>lead[k]?r1(med(lead[k])):null),leadMax=bk.map(k=>lead[k]?r1(Math.max(...lead[k])):null);
+ // decisions and finished tasks (tracker data)
+ const dec={};for(const d of decisions)if(d.iso&&d.iso>=from&&String(d.id).startsWith("D-")){const k=keyOf(d.iso);dec[k]=(dec[k]||0)+1}
+ const doneBy={};for(const x of eachSub(data)){const s=x.s;if(s.p<100||s.drop||!s.doneAt)continue;const dd=String(s.doneAt).slice(0,10);if(dd<from)continue;const k=keyOf(dd),o=s.o||"";(doneBy[o]=doneBy[o]||{})[k]=(doneBy[o][k]||0)+1}
+ const doneSeries=[...ppl.map((p,i)=>({l:p.n,c:col(p,i),t:"bar",v:bk.map(k=>(doneBy[p.k]||{})[k]||0)})),{l:"andere",c:"#9aa6a0",t:"bar",v:bk.map(k=>Object.entries(doneBy).filter(([o])=>!ppl.some(p=>p.k===o)).reduce((q,[,m])=>q+(m[k]||0),0))}].filter(x=>x.v.some(Boolean));
+ // money: daily running total up to today, step line
+ const exp=(data.expenses||[]).filter(e=>e.d&&e.d<=t).sort((a,b)=>a.d.localeCompare(b.d)),bud=+data.meta.budget||0;let spent=0;
+ const mFrom=exp.length?exp[0].d:t,mKeys=[];for(let d=mFrom;d<=t;d=TL.addDays(d,1))mKeys.push(d);const byDay={};exp.forEach(e=>{byDay[e.d]=(byDay[e.d]||0)+(+e.amt||0)});
+ const mVals=mKeys.map(d=>{spent+=byDay[d]||0;return Math.round(spent)});
+ // progress and forecast
+ const h=(data.history||[]).filter(x=>x.d>=first),lastH=h[h.length-1],h7=lastH&&h.find(x=>x.d>=TL.addDays(lastH.d,-7))||h[0];
+ const rate=lastH&&h7&&lastH.d>h7.d?(lastH.must-h7.must)/(daysTo(lastH.d)-daysTo(h7.d)):0,rel=data.meta.release||"";
+ const dEnd=rate>0&&lastH?TL.addDays(t,Math.ceil((100-lastH.must)/rate)):"";
+ let pKeys=h.map(x=>x.d),pm=h.map(x=>x.must);const pAll=h.map(x=>x.all),pIg=h.map(x=>x.ig),pProj=h.map(()=>null);
+ if(lastH&&rate>0){const stop=(dEnd>rel&&rel>t?rel:dEnd)||t;pProj[pKeys.length-1]=lastH.must;for(let d=TL.addDays(lastH.d,1);d<=stop;d=TL.addDays(d,1)){pKeys.push(d);pm.push(null);pAll.push(null);pIg.push(null);pProj.push(Math.min(100,Math.round((lastH.must+rate*(daysTo(d)-daysTo(lastH.d)))*10)/10))}}
+ // key figures
+ const last7=D.filter(x=>x.d>TL.addDays(t,-7)),mer7=last7.reduce((q,x)=>q+x.merged,0),dNow=D[D.length-1]||{open:0,bugs:0,p01:0},dPrev=D.find(x=>x.d>=TL.addDays(t,-7))||dNow;
+ const mper={};last7.forEach(x=>{const r=mp(x);for(const k in r)mper[k]=(mper[k]||0)+r[k]});
+ const lead7=[];for(const x of iss)if(x.pr&&x.merged&&x.created&&x.merged.slice(0,10)>TL.addDays(t,-7))lead7.push((Date.parse(x.merged)-Date.parse(x.created))/36e5);
+ const done7=[...eachSub(data)].filter(x=>x.s.p>=100&&!x.s.drop&&x.s.doneAt&&String(x.s.doneAt).slice(0,10)>TL.addDays(t,-7)),dper={};done7.forEach(x=>{const k=x.s.o||"?";dper[k]=(dper[k]||0)+1});
+ const nm=k=>{const q=ppl.find(p=>p.k===k);return q?q.n:"andere"},split=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>nm(k)+" "+n).join(", ");
+ const dl=rel?daysTo(rel):null,sign=v=>(v>0?"+":"")+v;
+ const kp=(l,v,sub)=>`<div class="kpi"><div class="l">${l}</div><div class="v" style="font-size:28px">${v}</div><div class="s">${sub}</div></div>`;
+ const fore=!lastH?"–":lastH.must>=100?"erreicht":rate>0?"100 % am "+fmtDY(dEnd)+(rel&&dEnd>rel?` <span class="bad-c">nach Release</span>`:` <span class="ok-c">vor Release</span>`):"kein Fortschritt in 7 Tagen";
+ const kpis=`<section class="kpis" style="margin-bottom:16px">
+  ${kp("Bis Release",dl==null?"–":dl+" Tage",rel?fmtDY(rel):"kein Datum")}
+  ${kp("Offene Issues",dNow.open,`davon ${dNow.bugs} Bugs, ${dNow.p01} P0/P1 · 7 Tage: ${sign(dNow.open-dPrev.open)}`)}
+  ${kp("Gemergte PRs, 7 Tage",mer7,`Ø ${r1(mer7/7)} pro Tag${mer7?" · "+esc(split(mper)):""}`)}
+  ${kp("Durchlaufzeit PR",lead7.length?r1(med(lead7))+" Std.":"–",`Median, ${lead7.length} PRs in 7 Tagen`)}
+  ${kp("Erledigte Aufgaben, 7 Tage",done7.length,done7.length?esc(split(dper)):"nichts als fertig gemeldet")}
+  ${kp("Must-Fortschritt",lastH?String(lastH.must).replace(".",",")+" %":"–",`${lastH&&h7?sign(Math.round((lastH.must-h7.must)*10)/10)+" Punkte in 7 Tagen · ":""}Prognose: ${fore}`)}
+  ${kp("Geld",exp.length?Math.round(spent)+" €":"–",bud?`von ${bud} €, Rest ${Math.round(bud-spent)} €`:"kein Budget")}
+ </section>`;
+ const sel=(id,opts,cur)=>`<select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${l}</option>`).join("")}</select>`;
+ const head=pagehead("Analysen","Verläufe aus GitHub und den Tracker-Daten, standardmäßig pro Tag. Alles wird beim Öffnen neu berechnet. Die Prognose schreibt das Tempo der letzten 7 Tage linear fort, sie ist eine grobe Schätzung.",
+  sel("anG",[["d","pro Tag"],["w","pro Woche"]],gran)+" "+sel("anR",[[14,"letzte 14 Tage"],[28,"letzte 28 Tage"],[56,"letzte 8 Wochen"],[0,"seit Start"]],rng));
+ const P=(h2,note,body)=>`<div class="panel"><h2>${h2}</h2>${note?`<div class="note">${note}</div>`:""}${body}</div>`;
+ return head+kpis+`
  <section class="grid g2">
-  <div class="panel"><h2>Offene Issues und Bugs</h2>${lineChart([{c:"var(--loden)",pts:days.map(d=>[d.d,d.open])},{c:"var(--alm)",pts:days.map(d=>[d.d,d.bugs])}])}<div class="legend"><span><b style="background:var(--loden)"></b>offene Issues</span><span><b style="background:var(--alm)"></b>offene Bugs</span></div></div>
-  <div class="panel"><h2>Gemergte PRs je Person und Woche</h2>${barChart(rows,[...ppl.map((p,i)=>[p.k,p.n,p.c||pc[i%pc.length]]),["?","andere","#9aa6a0"]].filter(k=>rows.some(r=>r.v[k[0]])))}</div>
+  ${P("Offene Issues und Bugs",week?"Stand am Ende der Woche.":"Stand am Ende jedes Tages.",anChart(bk,[{l:"offene Issues",c:"var(--loden)",t:"line",v:lastBy(x=>x.open)},{l:"davon Bugs",c:"var(--alm)",t:"line",v:lastBy(x=>x.bugs)},{l:"davon P0/P1",c:"#8a5a9e",t:"line",v:lastBy(x=>x.p01),dash:true}],{week,end:1}))}
+  ${P("Gemergte PRs je Person "+per,"",mergedSeries.length?anChart(bk,mergedSeries,{stack:1,week}):`<div class="empty">keine gemergten PRs im Zeitraum</div>`)}
  </section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><h2>Bugs: Zu- und Abgang je Woche</h2>${barChart(rows,[["bIn","neu","var(--alm)"],["bOut","geschlossen","var(--ok)"]])}</div>
-  <div class="panel"><h2>Durchlaufzeit PR</h2><div class="note">Median in Stunden von „geöffnet“ bis „gemergt“, je Woche.</div>${leadPts.length?lineChart([{c:"#5a6fb0",pts:leadPts}]):`<div class="empty">keine gemergten PRs im Zeitraum</div>`}</div>
+  ${P("Issues: neu und geschlossen "+per,"Ohne Pull Requests.",anChart(bk,[{l:"neu",c:"var(--alm)",t:"bar",v:sumBy(x=>x.opened)},{l:"geschlossen",c:"var(--ok)",t:"bar",v:sumBy(x=>x.closed)}],{week}))}
+  ${P("Bugs: Zu- und Abgang "+per,"",anChart(bk,[{l:"neu",c:"var(--alm)",t:"bar",v:sumBy(x=>bin[x.d])},{l:"geschlossen",c:"var(--ok)",t:"bar",v:sumBy(x=>bout[x.d])}],{week}))}
  </section>
  <section class="grid g2" style="margin-top:16px">
-  <div class="panel"><h2>Entscheidungen je Woche</h2>${barChart(rows,[["dec","neue D-Nummern","var(--loden)"]])}</div>
-  <div class="panel"><h2>Budget-Verlauf</h2>${cum.length?lineChart([{c:"var(--loden)",pts:cum},...(+data.meta.budget?[{c:"var(--alm)",dash:true,pts:[[cum[0][0],+data.meta.budget],[t,+data.meta.budget]]}]:[])],{max:+data.meta.budget||0}):`<div class="empty">keine Ausgaben</div>`}<div class="legend"><span><b style="background:var(--loden)"></b>ausgegeben (Summe)</span>${+data.meta.budget?`<span><b style="background:var(--alm)"></b>Budget</span>`:""}</div></div>
+  ${P("Durchlaufzeit PR","Stunden von „geöffnet“ bis „gemergt“, "+(week?"je Woche":"je Tag")+": Median und längster PR.",leadMed.some(v=>v!=null)?anChart(bk,[{l:"Median",c:"#5a6fb0",t:"line",v:leadMed},{l:"längster",c:"#9aa6a0",t:"line",v:leadMax,dash:true}],{week,dec:1}):`<div class="empty">keine gemergten PRs im Zeitraum</div>`)}
+  ${P("Erledigte Aufgaben je Person "+per,"Teilaufgaben im Tracker, die auf 100 % gesetzt oder über ein Issue abgeschlossen wurden.",doneSeries.length?anChart(bk,doneSeries,{stack:1,week}):`<div class="empty">nichts als fertig gemeldet</div>`)}
  </section>
- <section class="panel" style="margin-top:16px"><h2>Fortschritt laut Tracker</h2>${h.length>1?lineChart([{c:"var(--loden)",pts:h.map(x=>[x.d,x.must])},{c:"#9aa6a0",pts:h.map(x=>[x.d,x.all])},{c:"var(--ok)",pts:h.map(x=>[x.d,x.ig])}],{max:100,w:1160}):`<div class="empty">noch zu wenig Tage</div>`}
-  <div class="legend"><span><b style="background:var(--loden)"></b>Must</span><span><b style="background:#9aa6a0"></b>alles</span><span><b style="background:var(--ok)"></b>im Spiel testbar</span></div></section>`}
+ <section class="grid g2" style="margin-top:16px">
+  ${P("Entscheidungen "+per,"Neue D-Nummern.",!bk.some(k=>dec[k])?`<div class="empty">keine neuen Entscheidungen im Zeitraum</div>`:anChart(bk,[{l:"neue D-Nummern",c:"var(--loden)",t:"bar",v:bk.map(k=>dec[k]||0)}],{week}))}
+  ${P("Budget-Verlauf","Summe der Ausgaben bis heute"+(bud?", Linie = Budget.":"."),exp.length?anChart(mKeys,[{l:"ausgegeben",c:"var(--loden)",t:"line",v:mVals,step:1,nodots:1}],{end:1,unit:" €",max:bud,ref:bud?{v:bud,c:"var(--alm)",l:"Budget "+bud+" €"}:null,fmt:v=>String(Math.round(v))}):`<div class="empty">keine Ausgaben</div>`)}
+ </section>
+ <section class="panel" style="margin-top:16px"><h2>Fortschritt laut Tracker und Prognose</h2><div class="note">Prozent, ein Punkt pro Tag. Gestrichelt: Must-Fortschritt, wenn das Tempo der letzten 7 Tage so weiterläuft.</div>
+  ${h.length>1?anChart(pKeys,[{l:"Must",c:"var(--loden)",t:"line",v:pm,nodots:1},{l:"alles",c:"#9aa6a0",t:"line",v:pAll,nodots:1},{l:"im Spiel testbar",c:"var(--ok)",t:"line",v:pIg,nodots:1},{l:"Prognose Must",c:"var(--alm)",t:"line",v:pProj,dash:1,nodots:1,noend:1}],{w:1160,h:230,max:100,end:1,unit:" %",ticks:14,fmt:v=>String(Math.round(v*10)/10).replace(".",",")}):`<div class="empty">noch zu wenig Tage</div>`}</section>`}
 
 // ================= Tab: Team =================
 function tabTeam(){
@@ -1451,7 +1516,7 @@ function tabGithub(){
  const labs=[...needsGroups().map(g=>[g.label,"wartet auf "+g.p.n]),["P0","P0"],["P1","P1"],["bug","Bugs"],["blocked","blockiert"],["lane:game","Game"],["lane:studio","Studio"]];
  const list=arr=>arr.map(i=>`<div class="small"><a href="${ghUrl("/issues/"+i.n)}" target="_blank" rel="noopener">#${i.n}</a> ${esc(i.title)} <span class="note">${esc(ago(i.upd))}</span>${subByIss[i.n]?` <button class="btn sm ghost" data-goto-sub="${subByIss[i.n].s.id}">im Tracker</button>`:""}</div>`).join("");
  const mis=[...eachSub(data)].filter(x=>ghMismatch(x.s));
- const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Widersprüche zu GitHub (${mis.length})</h2><div class="note">Der Tracker entscheidet selbst: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein erledigtes Issue setzt alle verknüpften Aufgaben auf fertig, ein als „nicht geplant“ geschlossenes Issue auf verworfen (zählt nicht im Fortschritt). Hier steht nur, wo jemand eine Aufgabe trotz geschlossenem Issue wieder geöffnet hat.</div>
+ const misHtml=`<div class="panel" style="margin-bottom:16px"><h2>Widersprüche zu GitHub (${mis.length})</h2><div class="note">Der Tracker entscheidet selbst: offene PRs setzen „in Arbeit“ oder „zur Prüfung“, ein erledigtes Issue setzt alle verknüpften Aufgaben auf fertig, ein als „nicht geplant“ geschlossenes Issue auf verworfen (zählt nicht im Fortschritt). Hier steht nur, wo jemand eine Aufgabe trotz geschlossenem Issue wieder geöffnet hat, und wo die Nummer einer Aufgabe ein Pull Request statt ein Issue ist.</div>
   <div class="rows" style="max-height:480px;overflow:auto;margin-top:8px">${mis.map(x=>`<div class="small" data-sub="${x.s.id}"><div class="row"><span class="tt ttl" data-goto-sub="${x.s.id}">${esc(x.s.t)}</span>${issLink(x.s)}<span class="pv">${x.s.p}%</span></div><div class="note">${esc(ghMismatch(x.s))} · ${esc(x.a.t)} / ${esc(x.t.t)}</div>
    <div class="row" style="margin-top:4px">${x.s.p<100?`<button class="btn sm pri" data-act="done" data-id="${x.s.id}">fertig (100 %)</button>`:`<button class="btn sm" data-act="reopen" data-id="${x.s.id}">wieder öffnen</button>`}<button class="btn sm ghost" data-act="ghAck" data-id="${x.s.id}">passt so</button></div></div>`).join("")||`<div class="empty">Alles passt zusammen.</div>`}</div></div>`;
  return pagehead("GitHub live","Was im Repo passiert: CI, Builds, Pull Requests, Issues und Commits. Lädt alle 5 Minuten neu und gleicht dabei die Aufgaben ab.",`<button class="btn" data-act="liveNow">jetzt laden</button>`)+`
@@ -1821,7 +1886,7 @@ document.addEventListener("click",async e=>{
   case"unblock":commit({k:"set",id,f:subPatch(s,{st:s.o?"doing":"",bln:""})},`${s.t}: Blockade gelöst`);break;
   case"plus":{const v=Math.min(100,(Math.floor(s.p/25)+1)*25);commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
   case"done":commit({k:"set",id,f:subPatch(s,{p:100})},`${s.t}: fertig`);break;
-  case"ghAck":{const i=live.issues[s.iss];if(!i)return;commit({k:"set",id,f:{ghAck:ghIssState(i)}},`${s.t}: Abweichung zu GitHub #${s.iss} bestätigt`);break}
+  case"ghAck":{const i=live.issues[s.iss];if(!i)return;commit({k:"set",id,f:{ghAck:i.pr?"pr":ghIssState(i)}},`${s.t}: Abweichung zu GitHub #${s.iss} bestätigt`);break}
   case"reopen":commit({k:"set",id,f:subPatch(s,{p:75,st:""})},`${s.t}: wieder geöffnet`);break;
   case"edit":editSub(id);break;
   case"setP":{const v=+b.dataset.v;if(s.p===v)return;commit({k:"set",id,f:subPatch(s,{p:v})},`${s.t}: ${s.p} → ${v} %`);break}
@@ -1904,7 +1969,8 @@ document.addEventListener("change",e=>{
  if(el.dataset.relblk!==undefined&&el.dataset.relblk){const k=el.dataset.relblk;commit({k:"meta",f:{relBlk:{[k]:el.checked?todayISO():""}}},"Release-Blocker "+(el.checked?"erledigt":"wieder offen"));return}
  if(el.dataset.steam){const k=el.dataset.steam,l=(STEAM_STEPS.find(x=>x[0]===k)||[k,k])[1];commit({k:"meta",f:{steam:{[k]:el.checked?todayISO():""}}},"Steam: "+l+(el.checked?" erledigt":" wieder offen"));return}
  if(el.dataset.store){const k=el.dataset.store,l=(STORE_STEPS.find(x=>x[0]===k)||[k,k])[1];commit({k:"meta",f:{store:{[k]:el.checked?todayISO():""}}},"Store-Seite: "+l+(el.checked?" erledigt":" wieder offen"));return}
- if(el.id==="anW"){ui.anW=+el.value;saveUI();render();return}
+ if(el.id==="anG"){ui.anG=el.value==="w"?"w":"d";saveUI();render();return}
+ if(el.id==="anR"){ui.anR=+el.value;saveUI();render();return}
  if(el.id==="decby"){ui.decF=el.value||"all";saveUI();render();decFilter(ui.decq||"");return}
  if(el.dataset.prtopic){const n=el.dataset.prtopic,v=el.value,f=v&&findNode(data,v);commit({k:"meta",f:{prTopic:{[n]:v}}},"PR #"+n+(f?" → "+f.node.t:" ohne Thema"));return}
  if(el.classList.contains("flt")){F()[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;saveUI();render();return}

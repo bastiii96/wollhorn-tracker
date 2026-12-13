@@ -65,8 +65,10 @@ let sha = 's0', n = 0; const blobs = {}; const shaOf = t => { const h = 'b' + Bu
   const merged = await pg.$$eval('rect title', ts => ts.map(t => t.textContent).filter(x => /^Sabine/.test(x)).map(x => +x.split(': ')[1]).reduce((a, b) => a + b, 0));
   check(merged === 2, 'merged PRs are counted per person (Sabine 2)');
   check(await pg.$$eval('#view svg polyline', ps => ps.length) >= 5, 'line charts are drawn');
-  await pg.selectOption('#anW', '4'); await pg.waitForTimeout(300);
-  check(await pg.evaluate(() => ui.anW) === 4, 'time range can be chosen');
+  await pg.selectOption('#anR', '14'); await pg.waitForTimeout(300);
+  check(await pg.evaluate(() => ui.anR) === 14, 'time range can be chosen');
+  await pg.selectOption('#anG', 'w'); await pg.waitForTimeout(300);
+  check(await pg.evaluate(() => ui.anG) === 'w', 'day / week can be chosen');
   const tabs = await pg.$$eval('#tabs a', as => { const t = document.querySelector('#tabs'); return {n: as.length, rows: 1, sw: t.scrollWidth - t.clientWidth}; });
   check(tabs.n === 14 && tabs.sw <= 0, `all ${tabs.n} tabs fit without page scrolling (${tabs.rows} row(s))`);
   await browser.close();
