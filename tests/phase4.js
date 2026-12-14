@@ -62,8 +62,10 @@ let sha = 's0', n = 0; const blobs = {}; const shaOf = t => { const h = 'b' + Bu
   // --- Analysis
   await pg.evaluate(() => setTab('analysis')); v = await pg.innerText('#view');
   check(/Offene Issues und Bugs/.test(v) && /Durchlaufzeit PR/.test(v) && /Budget-Verlauf/.test(v), 'analysis tab renders its charts');
-  const merged = await pg.$$eval('rect title', ts => ts.map(t => t.textContent).filter(x => /^Sabine/.test(x)).map(x => +x.split(': ')[1]).reduce((a, b) => a + b, 0));
-  check(merged === 2, 'merged PRs are counted per person (Sabine 2)');
+  // 2.11.1: merged PRs are a team total, no split per person (2 by Sabine + 1 by another login)
+  const merged = await pg.$$eval('rect title', ts => ts.map(t => t.textContent).filter(x => /^gemergte PRs/.test(x)).map(x => +x.split(': ')[1]).reduce((a, b) => a + b, 0));
+  check(merged === 3, 'merged PRs are counted for the whole team (3, got ' + merged + ')');
+  check(!(await pg.$$eval('rect title', ts => ts.some(t => /^Sabine/.test(t.textContent)))), 'no bar per person');
   check(await pg.$$eval('#view svg polyline', ps => ps.length) >= 5, 'line charts are drawn');
   await pg.selectOption('#anR', '14'); await pg.waitForTimeout(300);
   check(await pg.evaluate(() => ui.anR) === 14, 'time range can be chosen');

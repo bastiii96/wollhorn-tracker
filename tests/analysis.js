@@ -1,4 +1,4 @@
-// Tests for tracker 2.11.0: Analysen tab shows values per day (switch to week), the last day is always labelled,
+// Tests for tracker 2.11.1: Analysen tab shows values per day (switch to week), the last day is always labelled,
 // key figures and the forecast are there, and the page raises no error.
 // Run: node tests/analysis.js [path/to/index.html]   (needs playwright + chromium)
 const {chromium} = require('playwright');
@@ -44,6 +44,13 @@ function check(cond, msg) { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   const hasToday = await pg.evaluate(d => [...document.querySelectorAll('#view svg text')].some(t => t.textContent === d), dd);
   check(hasToday, 'the last axis label is today (' + dd + ')');
   check(/100 % am/.test(r.txt), 'forecast for Must is shown');
+  // 2.11.1: team totals only, no person names or per-person charts in this tab
+  check(!/Sabine|andere|je Person/.test(r.txt), 'no split per person in the analysis tab');
+  const legend = await pg.evaluate(() => [...document.querySelectorAll('#view .legend span')].map(s => s.textContent));
+  check(legend.includes('gemergte PRs') && legend.includes('erledigte Aufgaben'), 'merged PRs and finished tasks are team totals (' + legend.join('|') + ')');
+  const tips = await pg.evaluate(() => [...document.querySelectorAll('#view svg title')].map(t => t.textContent));
+  check(tips.some(t => /^gemergte PRs, .*: 1$/.test(t)), 'team total of merged PRs is counted');
+  check(tips.some(t => /^erledigte Aufgaben, .*: 1$/.test(t)), 'team total of finished tasks is counted');
   await pg.evaluate(() => { ui.anG = 'w'; render(); }); await pg.waitForTimeout(300);
   const r2 = await pg.evaluate(() => ({txt: document.querySelector('#view').innerText, week: [...document.querySelectorAll('#view svg title')].some(t => /^Woche ab/.test(t.textContent) || /Woche ab /.test(t.textContent))}));
   check(/je Woche/.test(r2.txt), 'switch to week works');
