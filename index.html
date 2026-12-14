@@ -384,7 +384,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.11.0";
+const TRACKER_VERSION="2.11.1";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps","market","rivals","mktplan","wish","fests"];
@@ -1378,6 +1378,7 @@ function lineChart(series,o){o=o||{};const W=o.w||560,H=o.h||170,L=36,R=8,T=10,B
 // ================= Tab: Analysen (2.11) =================
 // 2.11: values per day (switch to week), clean axes (nice steps, ticks on real days, last day always labelled),
 // stacked bars, step line for money, key figures on top. Plain SVG, no library.
+// 2.11.1: team totals only, no split per person anywhere in this tab (charts, key figures, forecast).
 function anScale(v,dec){v=Math.max(v,1);const raw=v/4,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;let st=(f<=1?1:f<=2?2:f<=5?5:10)*p;if(!dec&&st<1)st=1;return{step:st,max:Math.ceil(v/st-1e-9)*st}}
 // keys: [iso] (one per bar or point). series: [{l,c,t:"bar"|"line",v:[n|null],dash,step}]
 function anChart(keys,series,o){o=o||{};const n=keys.length;if(!n||!series.length)return`<div class="empty">keine Daten</div>`;
@@ -1409,11 +1410,9 @@ function tabAnalysis(){
  let from=rng?TL.addDays(t,-(rng-1)):first;if(from<first)from=first;if(gran==="w")from=weekOf(from);
  const D=TL.ghDaily(live.issues||{},from,t),keyOf=gran==="w"?weekOf:(d=>d),bk=[...new Set(D.map(x=>keyOf(x.d)))],bi={};bk.forEach((k,i)=>bi[k]=i);
  const sumBy=f=>{const a=bk.map(()=>0);D.forEach(x=>{a[bi[keyOf(x.d)]]+=f(x)||0});return a},lastBy=f=>{const a=bk.map(()=>null);D.forEach(x=>{a[bi[keyOf(x.d)]]=f(x)});return a};
- const ppl=people().filter(p=>HUMANS(p.k)),pc=["var(--loden)","#d9822b","#5a6fb0","#8a5a9e","#4f9a8e"],col=(p,i)=>p.c||pc[i%pc.length];
  const week=gran==="w",per=week?"je Woche":"je Tag";
- // merged PRs per person
- const mp=x=>{const r={};for(const [login,n] of Object.entries(x.mergedBy||{})){const k=ghPerson(login)||"?";r[k]=(r[k]||0)+n}return r};
- const mergedSeries=[...ppl.map((p,i)=>({l:p.n,c:col(p,i),t:"bar",v:sumBy(x=>mp(x)[p.k])})),{l:"andere",c:"#9aa6a0",t:"bar",v:sumBy(x=>mp(x)["?"])}].filter(x=>x.v.some(Boolean));
+ // merged PRs, whole team
+ const mergedV=sumBy(x=>x.merged);
  // bugs in/out and lead time
  const iss=Object.values(live.issues||{}),bin={},bout={},lead={};
  for(const x of iss){if(x.pr){if(x.merged&&x.created&&x.merged.slice(0,10)>=from){const k=keyOf(x.merged.slice(0,10));(lead[k]=lead[k]||[]).push((Date.parse(x.merged)-Date.parse(x.created))/36e5)}continue}
@@ -1422,8 +1421,8 @@ function tabAnalysis(){
  const leadMed=bk.map(k=>lead[k]?r1(med(lead[k])):null),leadMax=bk.map(k=>lead[k]?r1(Math.max(...lead[k])):null);
  // decisions and finished tasks (tracker data)
  const dec={};for(const d of decisions)if(d.iso&&d.iso>=from&&String(d.id).startsWith("D-")){const k=keyOf(d.iso);dec[k]=(dec[k]||0)+1}
- const doneBy={};for(const x of eachSub(data)){const s=x.s;if(s.p<100||s.drop||!s.doneAt)continue;const dd=String(s.doneAt).slice(0,10);if(dd<from)continue;const k=keyOf(dd),o=s.o||"";(doneBy[o]=doneBy[o]||{})[k]=(doneBy[o][k]||0)+1}
- const doneSeries=[...ppl.map((p,i)=>({l:p.n,c:col(p,i),t:"bar",v:bk.map(k=>(doneBy[p.k]||{})[k]||0)})),{l:"andere",c:"#9aa6a0",t:"bar",v:bk.map(k=>Object.entries(doneBy).filter(([o])=>!ppl.some(p=>p.k===o)).reduce((q,[,m])=>q+(m[k]||0),0))}].filter(x=>x.v.some(Boolean));
+ const doneK={};for(const x of eachSub(data)){const s=x.s;if(s.p<100||s.drop||!s.doneAt)continue;const dd=String(s.doneAt).slice(0,10);if(dd<from)continue;const k=keyOf(dd);doneK[k]=(doneK[k]||0)+1}
+ const doneV=bk.map(k=>doneK[k]||0);
  // money: daily running total up to today, step line
  const exp=(data.expenses||[]).filter(e=>e.d&&e.d<=t).sort((a,b)=>a.d.localeCompare(b.d)),bud=+data.meta.budget||0;let spent=0;
  const mFrom=exp.length?exp[0].d:t,mKeys=[];for(let d=mFrom;d<=t;d=TL.addDays(d,1))mKeys.push(d);const byDay={};exp.forEach(e=>{byDay[e.d]=(byDay[e.d]||0)+(+e.amt||0)});
@@ -1436,30 +1435,28 @@ function tabAnalysis(){
  if(lastH&&rate>0){const stop=(dEnd>rel&&rel>t?rel:dEnd)||t;pProj[pKeys.length-1]=lastH.must;for(let d=TL.addDays(lastH.d,1);d<=stop;d=TL.addDays(d,1)){pKeys.push(d);pm.push(null);pAll.push(null);pIg.push(null);pProj.push(Math.min(100,Math.round((lastH.must+rate*(daysTo(d)-daysTo(lastH.d)))*10)/10))}}
  // key figures
  const last7=D.filter(x=>x.d>TL.addDays(t,-7)),mer7=last7.reduce((q,x)=>q+x.merged,0),dNow=D[D.length-1]||{open:0,bugs:0,p01:0},dPrev=D.find(x=>x.d>=TL.addDays(t,-7))||dNow;
- const mper={};last7.forEach(x=>{const r=mp(x);for(const k in r)mper[k]=(mper[k]||0)+r[k]});
  const lead7=[];for(const x of iss)if(x.pr&&x.merged&&x.created&&x.merged.slice(0,10)>TL.addDays(t,-7))lead7.push((Date.parse(x.merged)-Date.parse(x.created))/36e5);
- const done7=[...eachSub(data)].filter(x=>x.s.p>=100&&!x.s.drop&&x.s.doneAt&&String(x.s.doneAt).slice(0,10)>TL.addDays(t,-7)),dper={};done7.forEach(x=>{const k=x.s.o||"?";dper[k]=(dper[k]||0)+1});
- const nm=k=>{const q=ppl.find(p=>p.k===k);return q?q.n:"andere"},split=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>nm(k)+" "+n).join(", ");
+ const done7=[...eachSub(data)].filter(x=>x.s.p>=100&&!x.s.drop&&x.s.doneAt&&String(x.s.doneAt).slice(0,10)>TL.addDays(t,-7));
  const dl=rel?daysTo(rel):null,sign=v=>(v>0?"+":"")+v;
  const kp=(l,v,sub)=>`<div class="kpi"><div class="l">${l}</div><div class="v" style="font-size:28px">${v}</div><div class="s">${sub}</div></div>`;
  const fore=!lastH?"–":lastH.must>=100?"erreicht":rate>0?"100 % am "+fmtDY(dEnd)+(rel&&dEnd>rel?` <span class="bad-c">nach Release</span>`:` <span class="ok-c">vor Release</span>`):"kein Fortschritt in 7 Tagen";
  const kpis=`<section class="kpis" style="margin-bottom:16px">
   ${kp("Bis Release",dl==null?"–":dl+" Tage",rel?fmtDY(rel):"kein Datum")}
   ${kp("Offene Issues",dNow.open,`davon ${dNow.bugs} Bugs, ${dNow.p01} P0/P1 · 7 Tage: ${sign(dNow.open-dPrev.open)}`)}
-  ${kp("Gemergte PRs, 7 Tage",mer7,`Ø ${r1(mer7/7)} pro Tag${mer7?" · "+esc(split(mper)):""}`)}
+  ${kp("Gemergte PRs, 7 Tage",mer7,`Ø ${r1(mer7/7)} pro Tag, ganzes Team`)}
   ${kp("Durchlaufzeit PR",lead7.length?r1(med(lead7))+" Std.":"–",`Median, ${lead7.length} PRs in 7 Tagen`)}
-  ${kp("Erledigte Aufgaben, 7 Tage",done7.length,done7.length?esc(split(dper)):"nichts als fertig gemeldet")}
+  ${kp("Erledigte Aufgaben, 7 Tage",done7.length,done7.length?`Ø ${r1(done7.length/7)} pro Tag, ganzes Team`:"nichts als fertig gemeldet")}
   ${kp("Must-Fortschritt",lastH?String(lastH.must).replace(".",",")+" %":"–",`${lastH&&h7?sign(Math.round((lastH.must-h7.must)*10)/10)+" Punkte in 7 Tagen · ":""}Prognose: ${fore}`)}
   ${kp("Geld",exp.length?Math.round(spent)+" €":"–",bud?`von ${bud} €, Rest ${Math.round(bud-spent)} €`:"kein Budget")}
  </section>`;
  const sel=(id,opts,cur)=>`<select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${l}</option>`).join("")}</select>`;
- const head=pagehead("Analysen","Verläufe aus GitHub und den Tracker-Daten, standardmäßig pro Tag. Alles wird beim Öffnen neu berechnet. Die Prognose schreibt das Tempo der letzten 7 Tage linear fort, sie ist eine grobe Schätzung.",
+ const head=pagehead("Analysen","Verläufe aus GitHub und den Tracker-Daten für das ganze Team zusammen, standardmäßig pro Tag. Alles wird beim Öffnen neu berechnet. Die Prognose schreibt das Tempo der letzten 7 Tage linear fort, sie ist eine grobe Schätzung.",
   sel("anG",[["d","pro Tag"],["w","pro Woche"]],gran)+" "+sel("anR",[[14,"letzte 14 Tage"],[28,"letzte 28 Tage"],[56,"letzte 8 Wochen"],[0,"seit Start"]],rng));
  const P=(h2,note,body)=>`<div class="panel"><h2>${h2}</h2>${note?`<div class="note">${note}</div>`:""}${body}</div>`;
  return head+kpis+`
  <section class="grid g2">
   ${P("Offene Issues und Bugs",week?"Stand am Ende der Woche.":"Stand am Ende jedes Tages.",anChart(bk,[{l:"offene Issues",c:"var(--loden)",t:"line",v:lastBy(x=>x.open)},{l:"davon Bugs",c:"var(--alm)",t:"line",v:lastBy(x=>x.bugs)},{l:"davon P0/P1",c:"#8a5a9e",t:"line",v:lastBy(x=>x.p01),dash:true}],{week,end:1}))}
-  ${P("Gemergte PRs je Person "+per,"",mergedSeries.length?anChart(bk,mergedSeries,{stack:1,week}):`<div class="empty">keine gemergten PRs im Zeitraum</div>`)}
+  ${P("Gemergte PRs "+per,"Ganzes Team zusammen.",mergedV.some(Boolean)?anChart(bk,[{l:"gemergte PRs",c:"var(--loden)",t:"bar",v:mergedV}],{week}):`<div class="empty">keine gemergten PRs im Zeitraum</div>`)}
  </section>
  <section class="grid g2" style="margin-top:16px">
   ${P("Issues: neu und geschlossen "+per,"Ohne Pull Requests.",anChart(bk,[{l:"neu",c:"var(--alm)",t:"bar",v:sumBy(x=>x.opened)},{l:"geschlossen",c:"var(--ok)",t:"bar",v:sumBy(x=>x.closed)}],{week}))}
@@ -1467,7 +1464,7 @@ function tabAnalysis(){
  </section>
  <section class="grid g2" style="margin-top:16px">
   ${P("Durchlaufzeit PR","Stunden von „geöffnet“ bis „gemergt“, "+(week?"je Woche":"je Tag")+": Median und längster PR.",leadMed.some(v=>v!=null)?anChart(bk,[{l:"Median",c:"#5a6fb0",t:"line",v:leadMed},{l:"längster",c:"#9aa6a0",t:"line",v:leadMax,dash:true}],{week,dec:1}):`<div class="empty">keine gemergten PRs im Zeitraum</div>`)}
-  ${P("Erledigte Aufgaben je Person "+per,"Teilaufgaben im Tracker, die auf 100 % gesetzt oder über ein Issue abgeschlossen wurden.",doneSeries.length?anChart(bk,doneSeries,{stack:1,week}):`<div class="empty">nichts als fertig gemeldet</div>`)}
+  ${P("Erledigte Aufgaben "+per,"Ganzes Team zusammen: Teilaufgaben im Tracker, die auf 100 % gesetzt oder über ein Issue abgeschlossen wurden.",doneV.some(Boolean)?anChart(bk,[{l:"erledigte Aufgaben",c:"var(--ok)",t:"bar",v:doneV}],{week}):`<div class="empty">nichts als fertig gemeldet</div>`)}
  </section>
  <section class="grid g2" style="margin-top:16px">
   ${P("Entscheidungen "+per,"Neue D-Nummern.",!bk.some(k=>dec[k])?`<div class="empty">keine neuen Entscheidungen im Zeitraum</div>`:anChart(bk,[{l:"neue D-Nummern",c:"var(--loden)",t:"bar",v:bk.map(k=>dec[k]||0)}],{week}))}
