@@ -19,4 +19,6 @@ Durchschnitt der Punkte nach Aufwand (1 bis 3). Verworfene Punkte und erledigte 
 - `version.txt`: Versionsnummer; offene ältere Fassungen bekommen einen Hinweis
 
 ## Neue Version
+Die Versionsnummer steht an drei Stellen und muss überall gleich sein: `version.txt`, `TRACKER_VERSION` und die Adresse von `js/lib.js?v=…` in `index.html` (sonst mischt der Browser neue Seite und alte `lib.js`).
+
 Quelle ist dieses Repo (seit 2.7.0). Änderungen per Branch und Pull Request, vor dem Merge alle Tests grün. Nach dem Merge ist die Seite nach ca. 1 Minute aktuell; die Daten bleiben unberührt. In die Tests und ins Repo kommen nie echte Projektdaten.

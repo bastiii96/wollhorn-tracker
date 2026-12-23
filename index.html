@@ -347,7 +347,7 @@ body.view .ro-hide{display:none!important}
  </div>
  <div class="hint" id="sMsg" role="status"></div>
 </form></dialog>
-<script src="js/lib.js"></script>
+<script src="js/lib.js?v=2.12.1"></script>
 <script>
 "use strict";
 // ================= Basics =================
@@ -384,7 +384,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.12.0";
+const TRACKER_VERSION="2.12.1";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps","market","rivals","mktplan","wish","fests"];
