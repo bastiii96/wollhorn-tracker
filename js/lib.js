@@ -160,6 +160,16 @@
     return out;
   }
 
+  // ---------- Progress ----------
+  // 2.12: tasks that count for a progress figure. Dropped tasks never count. A finished task that came in as a
+  // GitHub issue (id "gh<number>") does not count either, otherwise every small fix would weigh like a whole feature.
+  // Open ones do count. If a topic holds nothing but finished issues, they count, so it shows 100 % and not 0 %.
+  function countedSubs(subs) {
+    const live = subs.filter(s => !s.drop);
+    const left = live.filter(s => !(+s.p >= 100 && /^gh\d+$/.test(String(s.id || ""))));
+    return left.length ? left : live;
+  }
+
   // ---------- History: one point per day, gaps carried forward ----------
   // Progress values only change when the data file changes, and every change writes that day's point.
   // A day without a point therefore had the same values as the day before: the copy is exact, marked f:1.
@@ -239,7 +249,7 @@
   }
 
   const lib = { frontMatter, normPath, patternsOverlap, overlaps, parseBoard, splitNames, parseDeDate, parseRoadmap, parseGates, parseDecisions,
-    fillHistory, ghDaily, artifactKind, aliasMatch, personFor, needsTarget, inferLogins, addDays, dayOf };
+    countedSubs, fillHistory, ghDaily, artifactKind, aliasMatch, personFor, needsTarget, inferLogins, addDays, dayOf };
   root.TL = lib;
   if (typeof module !== "undefined" && module.exports) module.exports = lib;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -384,7 +384,7 @@ const STATES={open:{l:"offen",c:"#a9b4b1"},started:{l:"begonnen",c:"#d9a03a"},do
 const stateOf=s=>s.p>=100?"done":s.st==="blocked"?"blocked":s.st==="review"?"review":s.st==="doing"?"doing":s.p>0?"started":"open";
 const isActive=s=>s.st==="doing"&&s.p<100;
 
-const TRACKER_VERSION="2.11.1";
+const TRACKER_VERSION="2.12.0";
 const PUBLIC_BUILD=true;
 const VIEW_ONLY=/*VIEWONLY*/false, SNAPSHOT=/*SNAPSHOT*/null, SEED_DATA=/*SEED_DATA*/null;
 const TOP_COLLS=["areas","milestones","expenses","builds","agenda","links","ideas","grades","fps","market","rivals","mktplan","wish","fests"];
@@ -419,7 +419,7 @@ const savePending=()=>lsSet(LS.pending,JSON.stringify({src:srcKey(),ops:pending}
 function restorePending(){const p=lsJSON(LS.pending);if(p&&p.src===srcKey()&&Array.isArray(p.ops)&&p.ops.length)pending=p.ops}
 
 // ================= Progress math =================
-function aggSubs(subs){subs=subs.filter(s=>!s.drop);let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
+function aggSubs(subs){subs=TL.countedSubs(subs);let W=0,P=0,dW=0,wW=0;for(const s of subs){const w=+s.w||1;W+=w;P+=w*(+s.p||0);if(s.p>=100)dW+=w;else if(s.p>0)wW+=w*(s.p/100)}
  return{W,pct:W?P/W:0,done:W?dW/W*100:0,wip:W?wW/W*100:0,n:subs.length}}
 function aggIg(subs){subs=subs.filter(s=>!s.drop);let W=0,V=0;const n={ok:0,teil:0,code:0,konzept:0,fehlt:0};for(const s of subs){if(!rated(s))continue;const w=+s.w||1;W+=w;V+=w*IG[s.ig].v;n[s.ig]++}
  return{W,pct:W?V/W*100:0,n,cnt:IG_ORDER.reduce((x,k)=>x+n[k],0)}}
@@ -1157,7 +1157,7 @@ function tabTasks(){
    return `<div class="area ${open?"open":""}" id="area-${a.id}"><div class="ahead" data-toggle="${a.id}">${chev}<span class="t">${a.owner?whoBadge(a.owner)+" ":""}${esc(a.t)} <span class="note" style="font-family:var(--body)">${a.tasks.length} Themen</span></span><span class="row" style="gap:6px">${info}</span><span class="lane">${esc(LANES[a.lane]||a.lane||"")}</span>${bar(g)}<span class="pv">${g.pct.toFixed(0)}%</span></div>
     <div class="abody"><div class="edit-only acts" style="padding:8px 16px 0"><input class="ed w" style="flex:1" data-area-t="${a.id}" value="${esc(a.t)}" aria-label="Gewerk umbenennen"><select class="ed" data-area-lane="${a.id}">${Object.entries(LANES).map(([k,v])=>`<option value="${k}" ${a.lane===k?"selected":""}>${v}</option>`).join("")}</select><button class="btn sm x" data-act="delArea" data-id="${a.id}">Gewerk löschen</button></div>
     ${tasks}<div class="edit-only acts" style="padding:8px 16px"><button class="btn sm" data-act="addTask" data-id="${a.id}">+ Bereich</button></div></div></div>`}).join("")||`<div class="panel empty">Keine Treffer. Filter zurücksetzen?</div>`;
-  body=prPanel()+`<div class="acts" style="margin:-4px 0 10px"><button class="btn sm" data-act="openAll">alle auf</button><button class="btn sm" data-act="closeAll">alle zu</button><span class="note edit-only">Bearbeiten ist an: Struktur ändern, Prozent und „Im Spiel“ per Knopf setzen.</span></div>`+body+`<div class="edit-only acts"><button class="btn" data-act="addArea">+ Gewerk</button></div>`;
+  body=prPanel()+`<div class="acts" style="margin:-4px 0 10px"><button class="btn sm" data-act="openAll">alle auf</button><button class="btn sm" data-act="closeAll">alle zu</button><span class="note edit-only">Bearbeiten ist an: Struktur ändern, Prozent und „Im Spiel“ per Knopf setzen.</span></div><div class="note" style="margin:-4px 0 10px">Prozent = Durchschnitt nach Aufwand. Erledigte GitHub-Tickets zählen nicht mit, offene schon.</div>`+body+`<div class="edit-only acts"><button class="btn" data-act="addArea">+ Gewerk</button></div>`;
  }
  setTimeout(()=>{const c=$("#fCount");if(c)c.textContent=fAct?shown+" von "+total+" Teilaufgaben":total+" Teilaufgaben"},0);
  return pagehead("Arbeit","Alle Themen und Teilaufgaben nach Bereichen, als Liste oder Board. Issues und PRs gleichen sich selbst ab. Fahr über eine Zeile für die Aktionen; „Details“ ändert alles an einer Aufgabe. Struktur ändern: oben „Bearbeiten“.","")+KEYS()+filterBar()+body}
