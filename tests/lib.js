@@ -3,6 +3,12 @@ const L = require('../js/lib.js');
 const assert = require('assert');
 let n = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; n++; };
 
+// The page loads lib.js with its version in the address. Without it a browser mixes a new page with its cached old
+// lib.js right after an update and stays empty (happened with 2.12.0).
+{ const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), ver = fs.readFileSync(path.join(root, 'version.txt'), 'utf8').trim();
+  ok(html.includes('TRACKER_VERSION="' + ver + '"') && html.includes('<script src="js/lib.js?v=' + ver + '">'), 'version: page, version.txt and lib.js address carry the same number'); }
+
 // Progress: finished GitHub issues do not count
 const ids = a => L.countedSubs(a).map(s => s.id).join();
 ok(ids([{id: 'a', p: 100}, {id: 'gh1', p: 100}, {id: 'gh2', p: 40}, {id: 'b', p: 0}]) === 'a,gh2,b', 'progress: finished issue left out, open issue and hand-made tasks count');
