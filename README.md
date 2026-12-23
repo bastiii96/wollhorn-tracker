@@ -9,6 +9,9 @@ Einrichten: Seite öffnen → Einstellungen → Token einfügen → Repo mit den
 ## Wie der Tracker aktuell bleibt
 Kein Server, keine GitHub Action: Wer die Seite öffnet, gleicht sie mit GitHub ab (Issues, PRs, Builds, Entscheidungen, Brett, Roadmap, Gates aus `main`). Geladen wird nur, was sich seit dem letzten Besuch geändert hat. Tage ohne Besuch werden im Verlauf nachgetragen.
 
+## Fortschritt
+Durchschnitt der Punkte nach Aufwand (1 bis 3). Verworfene Punkte und erledigte Tickets, die aus GitHub übernommen wurden, zählen nicht mit; offene Tickets schon. Ein Abschnitt nur aus erledigten Tickets zeigt 100 %.
+
 ## Aufbau
 - `index.html`: Oberfläche, Abgleich, Datenhaltung
 - `js/lib.js`: reine Hilfsfunktionen (Lesen der Projekt-Dokumente, Brett-Überschneidungen, Verlauf, Tageszahlen aus GitHub)

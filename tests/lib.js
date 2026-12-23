@@ -3,6 +3,14 @@ const L = require('../js/lib.js');
 const assert = require('assert');
 let n = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; n++; };
 
+// Progress: finished GitHub issues do not count
+const ids = a => L.countedSubs(a).map(s => s.id).join();
+ok(ids([{id: 'a', p: 100}, {id: 'gh1', p: 100}, {id: 'gh2', p: 40}, {id: 'b', p: 0}]) === 'a,gh2,b', 'progress: finished issue left out, open issue and hand-made tasks count');
+ok(ids([{id: 'a', p: 50, drop: true}, {id: 'gh3', p: 0, drop: true}, {id: 'b', p: 10}]) === 'b', 'progress: dropped tasks never count');
+ok(ids([{id: 'gh1', p: 100}, {id: 'gh2', p: 100}, {id: 'c', p: 0, drop: true}]) === 'gh1,gh2', 'progress: a topic with finished issues only counts them (100 %)');
+ok(ids([{id: 'xgh1', p: 100, iss: '7'}, {id: 'ghost', p: 100}]) === 'xgh1,ghost', 'progress: hand-made task linked to an issue still counts');
+ok(ids([]) === '', 'progress: empty topic');
+
 // Dates in German docs
 ok(L.parseDeDate('Fr 08.01., 12:00', '2026-12-11') === '2027-01-08', 'date without year after new year goes to next year');
 ok(L.parseDeDate('So 06.12.2026') === '2026-12-06', 'date with year');
