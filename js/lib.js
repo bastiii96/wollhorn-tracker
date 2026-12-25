@@ -188,6 +188,20 @@
     return h;
   }
 
+  // Pace of the Must figure in % per day. Days on which the figures were corrected (marks: [{d}]) are left out:
+  // the step into such a day is a correction, not work. after: only days later than this date.
+  // Returns {sum, days, rate, skipped}.
+  function pace(h, marks, after) {
+    const skip = new Set((marks || []).map(m => m.d)); const r = { sum: 0, days: 0, rate: 0, skipped: 0 };
+    for (let i = 1; i < (h || []).length; i++) {
+      const a = h[i - 1], b = h[i]; if ((after && b.d <= after) || a.must == null || b.must == null) continue;
+      if (skip.has(b.d)) { r.skipped++; continue; }
+      r.sum += b.must - a.must; r.days += Math.round((Date.parse(b.d + "T12:00:00Z") - Date.parse(a.d + "T12:00:00Z")) / 864e5);
+    }
+    r.sum = Math.round(r.sum * 10) / 10; // the values have one decimal: no floating point rest that looks like progress
+    r.rate = r.days ? r.sum / r.days : 0; return r;
+  }
+
   // ---------- Daily figures from GitHub, recomputed on every open (exact, nothing stored) ----------
   // issues: map n -> {pr, state, created, closed, merged, labels, user, reason}
   // Returns [{d, open, bugs, p01, opened, closed, merged, mergedBy:{login:n}}] for every day from..to.
@@ -249,7 +263,7 @@
   }
 
   const lib = { frontMatter, normPath, patternsOverlap, overlaps, parseBoard, splitNames, parseDeDate, parseRoadmap, parseGates, parseDecisions,
-    countedSubs, fillHistory, ghDaily, artifactKind, aliasMatch, personFor, needsTarget, inferLogins, addDays, dayOf };
+    countedSubs, fillHistory, pace, ghDaily, artifactKind, aliasMatch, personFor, needsTarget, inferLogins, addDays, dayOf };
   root.TL = lib;
   if (typeof module !== "undefined" && module.exports) module.exports = lib;
 })(typeof window !== "undefined" ? window : globalThis);
